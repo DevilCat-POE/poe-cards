@@ -1,0 +1,14 @@
+# 個人檔案（不上傳，自動更新也不會覆蓋）
+個人*
+使用者設定.json
+錯誤紀錄.txt
+字卡輸出/
+交接文件*.md
+_backup/
+
+# 環境
+.venv/
+__pycache__/
+*.pyc
+ffmpeg.exe
+desktop.ini
