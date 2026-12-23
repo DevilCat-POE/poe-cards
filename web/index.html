@@ -2,76 +2,46 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>流亡黯道 字卡工坊</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="fonts.css">
-<style>
-:root{color-scheme:dark;--bg:#161718;--panel:#222425;--line:#424647;--ink:#eeefef;--soft:#a9aeae;--gold:#7fcac3;--red:#177f77}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Microsoft JhengHei UI","Noto Sans TC",sans-serif}
-h1{font:900 28px/1.1 "Noto Sans TC",sans-serif;margin:0}h1 small{font:14px sans-serif;color:var(--soft)}
-button,select,input,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:4px}
-button,select,input{min-height:40px;padding:0 12px}button{cursor:pointer}button:hover:not(:disabled){border-color:var(--gold)}button:disabled{opacity:.5;cursor:default}
-.go{background:var(--red);border-color:var(--red);font-weight:700}
-:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-main{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);height:100vh}
-#left{background:#1c1e1f;border-right:1px solid var(--line);padding:20px;display:grid;gap:12px;align-content:start;overflow:auto}
-#text{width:100%;height:38vh;min-height:240px;padding:12px;line-height:1.7;resize:vertical}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}label{display:grid;gap:3px;color:var(--soft);font-size:14px}label>*{font-size:16px;color:var(--ink)}
-.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px}.chk input{min-height:0;width:20px;height:20px;accent-color:var(--gold)}
-#left p{margin:0;color:var(--soft);font-size:14px}#left p b{color:var(--gold)}summary{cursor:pointer;color:var(--gold)}details>*+*{margin-top:10px}
-#msg{min-height:3.2em;overflow-wrap:anywhere}#msg.bad{color:#ff9b86}
-#right{padding:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:20px;align-content:start;overflow:auto}
-figure{margin:0;display:grid;gap:8px;align-content:start}
-.view{background:repeating-conic-gradient(#3a3d3e 0 25%,#2d3031 0 50%) 0 0/28px 28px;border:1px solid var(--line);display:grid;place-items:center}
-.view canvas{display:block;width:100%;height:auto}
-figure.drop .view{outline:3px solid var(--gold)}
-figcaption{display:flex;flex-wrap:wrap;gap:8px;align-items:center}figcaption span{flex:1 1 100%;color:var(--soft);font-size:14px}
-#upd{position:fixed;top:0;left:0;right:0;z-index:2;background:#17534f;padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}#upd span{flex:1 1 300px}
-progress{width:100%;accent-color:var(--gold)}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);height:auto}#left{border-right:0}}
-</style></head><body>
-<div id="upd" role="status" hidden><span></span><button id="updGo">立即更新</button><button id="updSkip">略過此版</button><button id="updLater">稍後</button></div>
-<main><section id="left">
-<h1>字卡工坊 <small id="ver"></small></h1>
-<div class="two"><label>影片名稱（輸出會放在同名資料夾）<input id="project" value="範例"></label><label>開啟舊專案<select id="open"><option value="">選擇…</option></select></label></div>
-<p>空一行就是下一張。第一行是標題，下面寫「<b>重點：說明</b>」。<b>*星號*</b> 包住的字會變色。</p>
-<div class="two"><button data-tag="直">＋側邊整理卡</button><button data-tag="橫">＋全螢幕段落卡</button><button data-tag="大字">＋綜藝大字</button><button data-tag="條">＋標題條</button></div>
-<textarea id="text" spellcheck="false" aria-label="字卡文字">[直] 裝備選擇
-武器優先：開荒傷害*跟著武器走*，看到更好的就換
-抗性補滿：火冰電先頂到 *75%*，再來談輸出
-鞋子跑速：沒有跑速的鞋子*直接丟*
-生命別漏：每件防具盡量都帶一條生命
-
-[橫] 開荒三件事
-先換武器：傷害卡住先看武器，*不要先怪流派*
-再補抗性：進輿圖前火冰電都到 *75%*
-最後才存錢：留一點通貨應急，*別全砸一件*
-
-[大字] 0 門檻賺錢
-打得贏就能賺
-
-[條] 第一步：先看武器
-傷害卡住，八成是武器太舊</textarea>
-<button id="prompt">複製「請 Claude 寫字卡」的指令</button>
-<div class="two">
-<label>風格<select id="look"><option value="doc">紀錄片</option><option value="stone">石板</option><option value="item">物品框</option><option value="tape">手作紙條</option><option value="cat">頻道色塊</option></select></label>
-<label>整理卡放哪邊<select id="side"><option value="right">右邊</option><option value="left">左邊</option></select></label>
-<label>動態長度（秒）<input id="dur" type="number" min="2" max="20" step="0.5" value="5"></label>
-<label>動態格率<select id="fps"><option>60</option><option>30</option></select></label></div>
-<label class="chk"><input type="checkbox" id="sweep">大字和標題條加一道掃光</label>
-<div class="two"><button class="go" id="allMov">全部輸出動態 MOV</button><button class="go" id="allPng">全部輸出 PNG</button></div>
-<progress id="bar" max="1" value="0" hidden></progress><button id="stop" hidden>停止</button>
-<button id="folder">打開輸出資料夾</button>
-<p id="msg" role="status">上面是範例文字，直接改就好。</p>
-<details><summary>更多設定</summary>
-<label>綜藝大字的字型（填電腦裝的字型名稱，留空用預設）<input id="popfont"></label>
-<label>輸出資料夾<input id="out"></label>
-<div class="two"><button id="viewPick">預覽背景：選遊戲截圖</button><button id="viewReset">預覽背景：清除</button></div>
-<div class="two"><button id="bgPick">換石板底圖</button><button id="bgReset">還原底圖</button></div>
-<div class="two"><button id="updCheck">檢查更新</button><a id="issue" target="_blank" rel="noopener" href="https://github.com/DevilCat-POE/poe-cards/issues" style="color:var(--gold);align-self:center">回報問題</a></div>
-</details>
+<link rel="icon" href="ui/icon64.png"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css">
+</head><body>
+<header>
+<img src="ui/icon64.png" alt=""><div><h1>流亡黯道　字卡工坊</h1><p>Path of Exile · 影片字卡產生器</p></div>
+<label>影片名稱<input id="project" value="範例"></label><label>舊專案<select id="open"><option value="">開啟…</option></select></label>
+<div class="ver"><b id="ver"></b><button class="link" id="updCheck">檢查更新</button></div>
+</header>
+<div id="upd" role="status" hidden><span></span><button class="go" id="updGo">立即更新</button><button id="updSkip">略過此版</button><button id="updLater">稍後</button></div>
+<main>
+<div id="left">
+<section><h2 id="edTitle">編輯字卡</h2>
+<div class="row"><label>種類<select id="kind"></select></label><label>這張的風格<select id="cardLook"></select></label></div>
+<div id="tools" role="toolbar" aria-label="文字樣式"><span id="swatches"></span><input type="color" id="anyColor" value="#ff8800" title="自訂顏色"><button data-f="bold" title="粗體（Ctrl+B）"><b>粗</b></button><button data-f="line" title="底線（Ctrl+U）"><u>線</u></button><button data-f="mark" title="螢光筆"><mark>螢</mark></button><button data-f="hot" title="用這個風格的重點色">重點</button><button data-f="clear" title="清除樣式">清除</button></div>
+<div id="ed"><pre id="hl" aria-hidden="true"></pre><textarea id="text" spellcheck="false" aria-label="這張字卡的文字"></textarea></div>
+<p class="tip" id="tip"></p>
+<div class="row four"><button id="mvUp">往前</button><button id="mvDown">往後</button><button id="dup">複製</button><button id="del">刪除</button></div>
+<button id="bulkOpen">一次貼上整支影片的字卡…</button>
 </section>
-<section id="right" aria-label="字卡預覽"></section></main>
+<section><h2>風格與動態</h2>
+<div class="row"><label>整支影片的風格<select id="look"></select></label><label>整理卡放哪邊<select id="side"><option value="right">右邊</option><option value="left">左邊</option></select></label>
+<label>進場<select id="moveIn"></select></label><label>退場<select id="moveOut"></select></label>
+<label>轉場速度<select id="speed"><option value="0.25">快</option><option value="0.4" selected>標準</option><option value="0.7">慢</option></select></label><label>動態模糊<select id="blur"><option value="0">關</option><option value="0.012">輕微</option><option value="0.025" selected>標準</option><option value="0.05">強烈</option></select></label>
+<label>長度（秒）<input id="dur" type="number" min="2" max="20" step="0.5" value="5"></label><label>格率<select id="fps"><option>60</option><option>30</option></select></label></div>
+<label class="chk"><input type="checkbox" id="sweep">大字和標題條加一道掃光</label>
+</section>
+<section><h2>輸出</h2>
+<label>影片格式<select id="format"><option value="mov">MOV 透明底（疊在遊戲畫面上用這個）</option><option value="green">MP4 綠幕（剪輯時去背）</option><option value="view">MP4 疊在預覽背景上</option><option value="black">MP4 黑底</option></select></label>
+<p class="tip" id="fmtTip"></p>
+<div class="row"><button class="go" id="allMov">全部輸出影片</button><button class="go" id="allPng">全部輸出 PNG</button></div>
+<progress id="bar" max="1" value="0" hidden></progress><button id="stop" class="danger" hidden>停止</button>
+<button id="folder">打開輸出資料夾</button><p id="msg" role="status"></p>
+<details><summary>更多設定</summary>
+<label>輸出資料夾<input id="out"></label><label>綜藝大字的字型（填電腦裝的字型名稱，留空用預設）<input id="popfont"></label>
+<div class="row"><button id="viewPick">換預覽背景</button><button id="viewReset">清除預覽背景</button><button id="bgPick">換石紋底圖</button><button id="bgReset">還原石紋</button></div>
+<a id="issue" target="_blank" rel="noopener" href="https://github.com/DevilCat-POE/poe-cards/issues">回報問題</a></details>
+</section></div>
+<section id="stage"><h2>字卡預覽</h2><div id="right"></div><div id="add"></div></section>
+</main>
+<dialog id="bulk"><h2>一次貼上整支影片的字卡</h2><p class="tip">空一行就是下一張，開頭用 [直] [橫] [大字] [條] [圖] 決定種類。沒改到的字卡會保留圖片。</p><textarea id="bulkText" spellcheck="false" aria-label="全部字卡的文字"></textarea><div class="row three"><button id="prompt">複製「請 Claude 寫字卡」的指令</button><button id="bulkCancel">取消</button><button class="go" id="bulkOk">套用</button></div></dialog>
 <input type="file" id="pick" accept="image/*" multiple hidden><input type="file" id="viewFile" accept="image/*" hidden><input type="file" id="bgFile" accept="image/*" hidden>
 <script>const TOKEN = '__TOKEN__';</script>
-<script src="bg.js"></script><script src="cards.js"></script><script src="anim.js"></script><script src="app.js"></script>
+<script src="bg.js"></script><script src="cards.js"></script><script src="styles2.js"></script><script src="styles3.js"></script><script src="anim.js"></script><script src="app.js"></script>
 </body></html>

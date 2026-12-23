@@ -23,7 +23,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 APP = "poe-cards"
 PORT = int(os.environ.get("POE_CARDS_PORT", "47831"))
 BASE = Path(__file__).resolve().parent
@@ -34,7 +34,7 @@ TOKEN = secrets.token_urlsafe(24)
 WIN = os.name == "nt"
 NOWIN = {"creationflags": 0x08000000} if WIN else {}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-         ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".ico": "image/x-icon"}
+         ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png", ".ico": "image/x-icon"}
 MAX_BODY = 64 * 1024 * 1024
 
 renders = {}          # id → {"proc", "tmp", "dst", "size"}
@@ -119,13 +119,19 @@ def render_start(q):
     fps, w, h = int(q["fps"]), int(q["w"]), int(q["h"])
     if fps not in (24, 25, 30, 50, 60) or not (0 < w <= 4096 and 0 < h <= 4096):
         raise ValueError("輸出規格不正確")
-    dst = out_dir(q["project"]) / (safe_name(q["name"]) + ".mov")
+    mp4 = q.get("kind") == "mp4"
+    ext = ".mp4" if mp4 else ".mov"
+    dst = out_dir(q["project"]) / (safe_name(q["name"]) + ext)
     rid = secrets.token_hex(8)
-    tmp = dst.with_name(f"_轉檔中_{rid}.mov")
+    tmp = dst.with_name(f"_轉檔中_{rid}{ext}")
+    vf = "scale=out_color_matrix=bt709:out_range=tv"
+    if mp4:  # H.264 沒有透明度，畫面在瀏覽器就先疊好背景
+        codec = ["-vf", vf, "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", "-color_range", "tv", "-movflags", "+faststart"]
+    else:
+        codec = ["-vf", vf, "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "8", "-qscale:v", "9", "-vendor", "apl0"]
     proc = subprocess.Popen(
-        [ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-",
-         "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "8",
-         "-qscale:v", "9", "-vendor", "apl0", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", str(tmp)],
+        [ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", *codec,
+         "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", str(tmp)],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **NOWIN)
     renders[rid] = {"proc": proc, "tmp": tmp, "dst": dst, "size": w * h * 4}
     return rid
