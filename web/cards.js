@@ -28,6 +28,7 @@ function parseCards(text, def) {
 // 標記：*重點*、{紅|字}、{粗|字}、{線|字}（底線）、{螢|字}（螢光筆），可以疊：{紅粗線|字}、{#ff8800|字}
 const COLORS = { 白: '#ffffff', 灰: '#9c9a96', 紅: '#e5564b', 橙: '#dd8a4e', 黃: '#f2d95c', 綠: '#74c47c', 藍: '#8a9bf5', 紫: '#ba90ea' };
 const ON_PAPER = { 黃: '#b07d00', 白: '#7d786e', 灰: '#7d786e', 紅: '#c22d22', 橙: '#b85a18', 綠: '#2f8140', 藍: '#3a4fc4', 紫: '#7b45b5' }; // 淺色紙底改用深一點的顏色
+const PAPERS = ['tape', 'news'];
 let paperLook = false;
 const colorOf = n => paperLook && ON_PAPER[n] || COLORS[n] || n;
 function flags(s) {
@@ -89,6 +90,7 @@ function drawRun(c, q, x, y, size, color) { // 畫一段同樣式的字；c.font
   if (q.line) c.fillRect(x, y + size * .56, q.w, Math.max(2, size * .07));
 }
 function put(c, s, x, y, font, color, o = {}) { // y = 文字中線；回傳寬度
+  if (o.paper && !paperLook) { paperLook = true; try { return put(c, s, x, y, font, color, o); } finally { paperLook = false; } } // 這塊底是淺色
   let size = o.size; const qs = runs(chars(s)), set = q => { c.font = q.bold ? heavier(font(size)) : font(size); };
   const measure = () => { let w = 0; for (const q of qs) { set(q); q.x = w; q.w = c.measureText(q.t).width; w += q.w; } return w; };
   if (o.track) c.letterSpacing = o.track * size + 'px';
@@ -307,7 +309,7 @@ async function drawCard(cv, card, opt) {
   const txt = plain([card.title, ...card.lines].join('')) || '字';
   await Promise.allSettled([F.serif(40), F.sans(40, 400), F.sans(40), F.sans(40, 900), F.round(40), F.pixel(40)].map(f => document.fonts.load(f, txt + 'PLAYSP0123:')));
   cv.width = W; cv.height = H; const c = cv.getContext('2d'), part = opt.part ?? null;
-  paperLook = ['tape', 'news'].includes(card.look || opt.look);
+  paperLook = PAPERS.includes(card.look || opt.look);
   const own = card.style === 'pop' && opt.popFont, keep = { ...F };
   if (own) for (const n of ['sans', 'serif', 'round', 'pixel']) F[n] = s => `900 ${s}px "${opt.popFont}", "Noto Sans TC", sans-serif`;
   const gate = (hit, fn) => { if (part === null || hit) { c.save(); fn(); c.restore(); } };

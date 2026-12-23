@@ -117,55 +117,67 @@ function sheets(k, o) {
   L.list.forEach((b, i) => k.item(i, () => turned(k.c, o.mx + (i % cols) * (cw + o.g) + cw / 2, y0 + (i / cols | 0) * (bh + o.g) + bh / 2, o.deg[i % 4], () => { k.c.translate(-cw / 2, -bh / 2); o.paper(cw, bh, i); block(k, b, o.pad, (bh - b.h) / 2, m, o.s(i)); })));
 }
 
-// ── 油墨遠征：乾筆刷、象牙白襯線字、散落的紅花瓣 ──
-const IVORY = '#ece4d4', INK = '14,14,16';
-function brush(c, x, y, w, h, seed, a = .96, ends = [60, 120]) { // 一筆乾刷，兩端飛白
-  const R = rnd(seed); c.lineCap = 'butt';
-  for (let i = 0; i < h; i += 2.5) {
-    const v = i / h, edge = Math.min(1, Math.min(v, 1 - v) * 7), l = R() * ends[0] + (1 - edge) * 90, r = R() * R() * ends[1] * 2 + (1 - edge) * 140;
-    c.fillStyle = `rgba(${INK},${a * (.55 + .45 * Math.min(1, edge + R() * .3))})`; c.fillRect(x + l, y + i, w - l - r, 3.2);
-    if (R() > .6) { c.fillStyle = `rgba(${INK},${a * .5})`; c.fillRect(x + w - r + R() * 40, y + i, R() * 70, 2); }
+// ── 油墨遠征：水墨暈染淡出、象牙白襯線字、細金屬線、零星花瓣 ──
+const IVORY = '#efe8d9', INK = '13,13,16';
+// 一片暈染：中間實、邊緣用柔軟的墨點化開，再刷掉幾道細細的飛白。fade 是四邊淡出的寬度 [左, 上, 右, 下]
+function wash(c, x, y, w, h, fade, seed, a = .9) {
+  const v = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = v.getContext('2d'), R = rnd(seed), [fl, ft, fr, fb] = fade;
+  g.fillStyle = `rgb(${INK})`; g.fillRect(x, y, w, h); g.globalCompositeOperation = 'destination-out';
+  const soft = (x0, y0, x1, y1) => { const q = g.createLinearGradient(x0, y0, x1, y1); for (let i = 0; i <= 10; i++) { const p = i / 10; q.addColorStop(p, `rgba(0,0,0,${1 - p * p * (3 - 2 * p)})`); } g.fillStyle = q; if (y0 === y1) g.fillRect(Math.min(x0, x1), y, Math.abs(x1 - x0), h); else g.fillRect(x, Math.min(y0, y1), w, Math.abs(y1 - y0)); };
+  if (fl) soft(x, 0, x + fl, 0); if (fr) soft(x + w, 0, x + w - fr, 0); if (ft) soft(0, y, 0, y + ft); if (fb) soft(0, y + h, 0, y + h - fb);
+  const dab = (px, py, r, k, op) => { g.globalCompositeOperation = op; const q = g.createRadialGradient(px, py, 0, px, py, r); q.addColorStop(0, `rgba(${INK},${k})`); q.addColorStop(.6, `rgba(${INK},${k * .55})`); q.addColorStop(1, `rgba(${INK},0)`); g.fillStyle = q; g.fillRect(px - r, py - r, r * 2, r * 2); };
+  for (const [on, at, d] of [[fl, x + fl * .62, -1], [fr, x + w - fr * .62, 1]]) if (on) {
+    for (let i = 0; i < h / 26; i++) dab(at + (R() - .35) * on * .5 * d, y + (ft ? ft * .6 : 0) + R() * (h - (ft + fb) * .6), 40 + R() * Math.min(120, on * .45), .2 + R() * .3, 'source-over');
+    for (let i = 0; i < h / 7; i++) { const l = on * (.25 + R() * .6), sx = at + (R() - .3) * on * .6 * d, sy = y + R() * h, q = g.createLinearGradient(sx - l / 2, 0, sx + l / 2, 0), k = .15 + R() * .4; q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(.5, `rgba(0,0,0,${k})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.globalCompositeOperation = R() > .45 ? 'destination-out' : 'source-over'; g.fillStyle = q; g.fillRect(sx - l / 2, sy, l, 1 + R() * 2.4); }
   }
+  c.save(); c.globalAlpha *= a; c.drawImage(v, 0, 0); c.restore();
 }
-function petals(c, list) { for (const [x, y, r, a] of list) turned(c, x, y, a, () => { c.fillStyle = r > 15 ? '#a3222c' : '#7d1a24'; c.beginPath(); c.moveTo(-r, 0); c.bezierCurveTo(-r * .5, -r * .8, r * .6, -r * .7, r, r * .1); c.bezierCurveTo(r * .4, r * .35, -r * .3, r * .6, -r, 0); c.fill(); }); }
-function flourish(c, x, y, w, col = 'rgba(236,228,212,.75)') { // 新藝術風的捲線
-  c.strokeStyle = col; c.lineWidth = 2; c.lineCap = 'round';
-  for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * 14, y); c.bezierCurveTo(x + s * w * .15, y - 16, x + s * w * .28, y + 14, x + s * w * .5, y); c.moveTo(x + s * w * .16, y - 3); c.bezierCurveTo(x + s * w * .22, y - 26, x + s * w * .31, y - 20, x + s * w * .27, y - 9); c.stroke(); }
-  gem(c, x, y, 6, IVORY);
+function petals(c, list) { for (const [x, y, r, a] of list) turned(c, x, y, a, () => { const g = c.createLinearGradient(-r, 0, r, 0); g.addColorStop(0, '#6d1620'); g.addColorStop(1, '#b63540'); c.fillStyle = g; c.beginPath(); c.moveTo(-r, 0); c.bezierCurveTo(-r * .5, -r * .7, r * .6, -r * .62, r, r * .08); c.bezierCurveTo(r * .4, r * .3, -r * .3, r * .5, -r, 0); c.fill(); c.strokeStyle = 'rgba(255,220,210,.28)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-r * .8, 0); c.quadraticCurveTo(0, -r * .24, r * .85, r * .04); c.stroke(); }); }
+function flourish(c, x, y, w, col = 'rgba(214,196,160,.85)') { // 新藝術風的捲線，線條由中間往外變細
+  for (const s of [-1, 1]) {
+    const g = c.createLinearGradient(x, 0, x + s * w / 2, 0); g.addColorStop(0, col); g.addColorStop(.7, col); g.addColorStop(1, 'rgba(214,196,160,0)'); c.strokeStyle = g; c.lineCap = 'round';
+    c.lineWidth = 2; c.beginPath(); c.moveTo(x + s * 16, y); c.bezierCurveTo(x + s * w * .14, y - 12, x + s * w * .24, y + 10, x + s * w * .5, y); c.stroke();
+    c.lineWidth = 1.4; c.beginPath(); c.moveTo(x + s * w * .12, y - 4); c.bezierCurveTo(x + s * w * .17, y - 24, x + s * w * .27, y - 22, x + s * w * .25, y - 10); c.bezierCurveTo(x + s * w * .24, y - 4, x + s * w * .2, y - 6, x + s * w * .21, y - 11); c.stroke();
+    c.beginPath(); c.moveTo(x + s * w * .2, y + 5); c.bezierCurveTo(x + s * w * .26, y + 20, x + s * w * .34, y + 15, x + s * w * .32, y + 7); c.stroke();
+  }
+  gem(c, x, y, 7, null, col, 1.6); gem(c, x, y, 2.6, col);
 }
-const inkText = { hc: IVORY, bc: '#b9b3a7', hot: '#f6e3c3' };
+const inkText = { hc: IVORY, bc: '#bdb7ab', hot: '#f1d9ae' };
+const inkRule = (c, x, y, w) => { const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, 'rgba(214,196,160,.55)'); g.addColorStop(1, 'rgba(214,196,160,0)'); c.fillStyle = g; c.fillRect(x + 14, y, w - 14, 1.2); gem(c, x + 4, y, 4, 'rgba(214,196,160,.8)'); };
 STYLES.ink = {
   panel(k) {
-    const c = k.c, w = 540, x = k.left ? 76 : W - w - 76;
+    const c = k.c, w = 470, x = k.left ? 80 : W - w - 80, L = k.card.items.length ? stack(k, w, 640, INKP) : { total: 0 }, h = 170 + L.total, y = (H - h) / 2;
     k.base(() => {
-      c.save(); if (!k.left) { c.translate(W, 0); c.scale(-1, 1); } c.fillStyle = `rgba(${INK},.93)`; c.fillRect(0, 0, 600, H); brush(c, -60, -40, 960, H + 80, 7, .93, [0, 130]); c.restore();
-      put(c, k.card.title, x + w / 2, 142, F.serif, IVORY, { size: 70, max: w, align: 'center', track: .1 }); flourish(c, x + w / 2, 212, 380);
-      petals(c, (k.left ? [[700, 160, 22, 30], [742, 250, 13, 80], [668, 905, 18, -40], [40, 1010, 16, 10]] : [[1220, 160, 22, 30], [1176, 250, 13, 80], [1254, 905, 18, -40], [1880, 1010, 16, 10]]));
+      wash(c, k.left ? 0 : W - 820, 0, 820, H, k.left ? [0, 0, 420, 0] : [420, 0, 0, 0], 7, .86);
+      put(c, k.card.title, x + w / 2, y + 44, F.serif, IVORY, { size: 64, max: w, align: 'center', track: .12 }); flourish(c, x + w / 2, y + 110, w * .94);
+      petals(c, k.left ? [[x + w + 44, y + 8, 15, 35], [x + w + 86, y + 74, 9, 80]] : [[x - 44, y + 8, 15, 35], [x - 86, y + 74, 9, 80]]);
     });
-    column(k, x, 272, w, 700, { hf: F.serif, hs: 48, bf: s => F.sans(s, 400), hotf: F.sans, bs: 34, lh: 1.5, gap: 50, ic: 108 }, inkText, null, .25);
+    column(k, x, y + 160, w, L.total + 1, INKP, inkText, y => inkRule(c, x, y, w));
   },
   wide(k) {
     const c = k.c;
     k.base(() => {
-      c.fillStyle = `rgba(${INK},.8)`; c.fillRect(0, 0, W, H); brush(c, -80, 60, W + 260, 960, 21, .82, [120, 150]);
-      c.strokeStyle = 'rgba(236,228,212,.13)'; c.lineWidth = 2; for (const r of [420, 436, 520]) { c.beginPath(); c.arc(960, 540, r, 0, 7); c.stroke(); }
-      for (let i = 0; i < 60; i++) turned(c, 960, 540, i * 6, () => { c.fillStyle = 'rgba(236,228,212,.13)'; c.fillRect(-1, -(i % 5 ? 508 : 520), 2, i % 5 ? 22 : 68); });
-      put(c, k.card.title, 960, 262, F.serif, IVORY, { size: 124, max: 1500, align: 'center', track: .14 }); flourish(c, 960, 370, 700);
-      petals(c, [[250, 200, 28, 20], [330, 300, 16, 70], [1640, 180, 20, -30], [1700, 860, 30, 40], [1600, 930, 15, 100], [220, 880, 20, -20]]);
+      c.fillStyle = `rgba(${INK},.72)`; c.fillRect(0, 0, W, H); wash(c, 0, 0, W, H, [360, 0, 360, 0], 21, .8);
+      const lit = c.createRadialGradient(960, 330, 0, 960, 330, 800); lit.addColorStop(0, 'rgba(150,132,104,.16)'); lit.addColorStop(1, 'rgba(150,132,104,0)'); c.fillStyle = lit; c.fillRect(0, 0, W, H);
+      for (const [r, a, l] of [[430, .16, 1.5], [442, .1, 1], [500, .14, 1.5]]) ring(c, 960, 540, r, `rgba(214,196,160,${a})`, l);
+      for (let i = 0; i < 120; i++) turned(c, 960, 540, i * 3, () => { c.fillStyle = 'rgba(214,196,160,.15)'; c.fillRect(-.7, -500, 1.4, i % 10 ? 10 : 34); }); for (let i = 0; i < 12; i++) turned(c, 960, 540, i * 30, () => gem(c, 0, -471, 5, 'rgba(214,196,160,.3)'));
+      put(c, k.card.title, 960, 258, F.serif, IVORY, { size: 122, max: 1500, align: 'center', track: .16 }); flourish(c, 960, 372, 760);
+      petals(c, [[300, 210, 20, 20], [372, 292, 11, 70], [1622, 846, 22, 40], [1548, 912, 11, 100]]);
     });
-    grid(k, 170, 450, W - 340, 480, 110, { hf: F.serif, hs: 60, bf: s => F.sans(s, 400), hotf: F.sans, bs: 44, lh: 1.55, gap: 0, ic: 170 }, { ...inkText, align: 'center' });
+    grid(k, 190, 460, W - 380, 460, 120, { hf: F.serif, hs: 60, bf: thinSans, hotf: F.sans, bs: 43, lh: 1.55, gap: 0, ic: 170 }, { ...inkText, align: 'center' }, (x, y, h) => { const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(214,196,160,0)'); g.addColorStop(.5, 'rgba(214,196,160,.4)'); g.addColorStop(1, 'rgba(214,196,160,0)'); c.fillStyle = g; c.fillRect(x, y, 1.4, h); gem(c, x + .7, y + h / 2, 6, 'rgba(214,196,160,.8)'); });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1240 / widthOf(c, t, F.serif(180))), w = widthOf(c, t, F.serif(180 * z)) * 1.1;
-    k.base(() => { brush(c, 960 - w / 2 - 240, 370, w + 560, r[1] ? 380 : 290, 33, .95, [130, 170]); put(c, t, 960, 510, F.serif, IVORY, { size: 180 * z, align: 'center', track: .08 });
-      if (r[1]) put(c, r[1], 960, 662, F.serif, '#cfc7b8', { size: 68, max: w + 60, align: 'center', track: .1 });
-      petals(c, [[960 - w / 2 - 70, 420, 30, 20], [960 - w / 2 - 130, 520, 17, 80], [960 + w / 2 + 80, 610, 26, -35], [960 + w / 2 + 40, 400, 14, 60]]); });
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1240 / (widthOf(c, t, F.serif(176)) * 1.1)), w = widthOf(c, t, F.serif(176 * z)) * 1.1, h = r[1] ? 470 : 340, y = 540 - h / 2;
+    k.base(() => { wash(c, 960 - w / 2 - 330, y, w + 660, h, [400, 110, 400, 110], 33, .9); put(c, t, 960, y + (r[1] ? 176 : 156), F.serif, IVORY, { size: 176 * z, align: 'center', track: .1 }); flourish(c, 960, y + (r[1] ? 292 : 268), Math.min(760, w));
+      if (r[1]) put(c, r[1], 960, y + 356, F.serif, '#cfc6b4', { size: 60, max: w + 60, align: 'center', track: .14 });
+      petals(c, [[960 - w / 2 - 74, y + 96, 20, 25], [960 - w / 2 - 128, y + 160, 11, 80], [960 + w / 2 + 84, y + h - 110, 16, -35]]); });
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = Math.max(widthOf(c, k.card.title, F.serif(62)) * 1.08, widthOf(c, s, F.sans(36, 400)));
-    k.base(() => { brush(c, 20, H - 320, Math.min(1500, w) + 330, s ? 180 : 130, 41, .94, [70, 130]); put(c, k.card.title, 130, H - (s ? 254 : 255), F.serif, IVORY, { size: 62, max: 1400, track: .06 }); if (s) put(c, s, 132, H - 188, z => F.sans(z, 400), '#c4bdb0', { size: 36, max: 1400 }); petals(c, [[92, H - 300, 18, 30], [w + 220, H - 200, 20, -30]]); });
+    const c = k.c, s = sub(k), w = Math.max(widthOf(c, k.card.title, F.serif(58)) * 1.08, widthOf(c, s, F.sans(35, 400)));
+    k.base(() => { wash(c, 0, H - 370, Math.min(1500, w) + 560, 270, [0, 80, 420, 80], 41, .88); c.fillStyle = 'rgba(214,196,160,.8)'; c.fillRect(104, H - 288, 2, s ? 116 : 70); gem(c, 105, H - 296, 5, 'rgba(214,196,160,.9)'); put(c, k.card.title, 136, H - 254, F.serif, IVORY, { size: 58, max: 1400, track: .08 }); if (s) put(c, s, 137, H - 190, thinSans, '#c4bdb0', { size: 35, max: 1400 }); petals(c, [[w + 210, H - 276, 14, -30], [w + 262, H - 226, 8, 40]]); });
   },
 };
+const thinSans = z => F.sans(z, 400), INKP = { hf: F.serif, hs: 44, bf: thinSans, hotf: F.sans, bs: 33, lh: 1.5, gap: 46, ic: 100 };
 
 // ── 怪盜紅黑：斜切色塊、剪報拼字、星星與網點 ──
 const RED = '#d9141e', JET = '#0c0c0d';

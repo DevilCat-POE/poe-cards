@@ -36,7 +36,7 @@ const canIcon = k => k.style === 'panel' || k.style === 'wide';
 
 async function options(k) {
   const src = customBg || BG; if (src !== bgUrl) { bgImg = await loadImg(src); bgUrl = src; } headImg = headImg || await loadImg(HEAD);
-  return { bg: bgImg, head: headImg, look: $('look').value, popFont: $('popfont').value.trim().replace(/["\\]/g, ''), side: $('side').value, sweep: $('sweep').checked,
+  return { bg: bgImg, head: headImg, look: $('look').value, popFont: $('popfont').value.trim().replace(/["\\]/g, ''), side: $('side').value, sweep: $('sweep').checked, flicker: $('flicker').checked,
     dur: Math.max(2, Math.min(20, +$('dur').value || 5)), moveIn: $('moveIn').value, moveOut: $('moveOut').value, speed: +$('speed').value, blur: +$('blur').value,
     icons: canIcon(k) ? await Promise.all(k.icons.map(img)) : [], images: await Promise.all(k.images.map(async m => ({ ...m, img: await img(m.src) }))) };
 }
@@ -155,11 +155,23 @@ $('tools').addEventListener('pointerdown', e => { if (e.target.closest('button')
 document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => format(b.dataset.f)); $('anyColor').onchange = e => format('color', e.target.value);
 
 const fill = (id, map, first) => { if (first) $(id).add(new Option(first, '')); for (const [v, t] of Object.entries(map)) $(id).add(new Option(t, v)); };
-const ORDER = ['doc', 'stone', 'item', 'ink', 'phantom', 'punk', 'arena', 'news', 'vhs', 'pixel', 'tape', 'cat'], LOOKS = Object.fromEntries(ORDER.map(k => [k, STYLE_NAMES[k]]));
-fill('kind', NAMES); fill('look', LOOKS); fill('cardLook', LOOKS, '跟整支影片一樣'); fill('moveIn', MOVES); fill('moveOut', { ...MOVES, left: '往左邊滑', right: '往右邊滑', up: '往下滑', down: '往上滑', grow: '縮小', punch: '放大淡出', wipe: '橫向收起', none: '直接消失' });
+const ORDER = ['doc', 'stone', 'occult', 'item', 'ink', 'phantom', 'punk', 'cyber', 'comic', 'arena', 'hud', 'sumi', 'tarot', 'wanted', 'news', 'vhs', 'pixel', 'blueprint', 'tape', 'cat'], LOOKS = Object.fromEntries(ORDER.map(k => [k, STYLE_NAMES[k]]));
+fill('kind', NAMES); fill('look', LOOKS); fill('cardLook', LOOKS, '跟整支影片一樣'); const fillMoves = (id, names) => { for (const [g, list] of Object.entries(MOVE_GROUPS)) { const o = document.createElement('optgroup'); o.label = g; list.forEach(v => o.append(new Option(names[v], v))); $(id).append(o); } };
+fillMoves('moveIn', MOVES); fillMoves('moveOut', { ...MOVES, left: '往左邊滑', right: '往右邊滑', up: '往下滑', down: '往上滑', grow: '縮小', punch: '放大淡出', wipe: '橫向收起', none: '直接消失', crt: '電視關機', split: '上下分開', blinds: '百葉窗收起', iris: '圓形收起', slam: '震動放大', spin: '旋轉甩出', stretch: '壓扁彈出' });
 $('kind').onchange = e => { cards[sel].style = e.target.value; select(sel, true); changed(); }; $('cardLook').onchange = e => { cards[sel].look = e.target.value; changed(); };
 const SAMPLE = { panel: '標題\n重點：說明\n重點：說明', wide: '標題\n重點一：說明\n重點二：說明\n重點三：說明', pop: '大字第一行\n第二行', bar: '段落標題\n補充一句', image: '圖片' };
 $('add').append('新增：'); for (const s of Object.keys(NAMES)) { const b = document.createElement('button'); b.textContent = '＋' + NAMES[s]; b.onclick = guard(async () => { cards.splice(sel + 1, 0, newCard(s, SAMPLE[s])); select(Math.min(sel + 1, cards.length - 1), true); await render(); queueSave(); figOf(cards[sel]).scrollIntoView({ block: 'nearest' }); $('text').focus(); $('text').select(); }); $('add').append(b); }
+// ── 看圖挑風格 ──
+let galRun = 0;
+$('galOpen').onclick = guard(async () => {
+  const k = cards[sel] || newCard('pop', SAMPLE.pop), me = ++galRun, o = await options(k), c = { ...parsed(k), look: '' }, v = newCanvas(W, H); $('galGrid').replaceChildren(); $('gal').showModal();
+  for (const n of ORDER) {
+    const b = document.createElement('button'), t = newCanvas(480, 270); b.append(t, LOOKS[n]); b.setAttribute('aria-pressed', (k.look || $('look').value) === n); if (viewBg) t.style.backgroundImage = `url("${viewBg}")`;
+    b.onclick = () => { if (document.querySelector('[name=galTo]:checked').value === 'one' && cards[sel]) { cards[sel].look = n; } else { $('look').value = n; cards.forEach(q => q.look = ''); } if (cards[sel]) $('cardLook').value = cards[sel].look; $('gal').close(); changed(); };
+    $('galGrid').append(b); await drawCard(v, c, { ...o, look: n, images: [] }); if (me !== galRun) return; t.getContext('2d').drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
+  }
+});
+$('galClose').onclick = () => $('gal').close(); $('gal').onclose = () => galRun++;
 const move = d => { const j = sel + d; if (j < 0 || j >= cards.length) return; [cards[sel], cards[j]] = [cards[j], cards[sel]]; select(j, true); changed(); };
 $('mvUp').onclick = () => move(-1); $('mvDown').onclick = () => move(1);
 $('dup').onclick = () => { const k = cards[sel]; cards.splice(sel + 1, 0, { ...k, id: ++seq, icons: [...k.icons], images: k.images.map(m => ({ ...m })) }); select(sel + 1, true); changed(); };
@@ -218,14 +230,14 @@ function setView(src) { viewBg = src; const t = $('viewCss') || document.head.ap
 
 // ── 專案 ──
 async function save() {
-  const d = { cards, customBg, viewBg, sweep: $('sweep').checked }; FIELDS.forEach(f => d[f] = $(f).value);
+  const d = { cards, customBg, viewBg, sweep: $('sweep').checked, flicker: $('flicker').checked }; FIELDS.forEach(f => d[f] = $(f).value);
   const r = await api('project-save', { name: project() }, JSON.stringify(d));
   if (![...$('open').options].some(o => o.value === r.name)) $('open').add(new Option(r.name, r.name), 1);
   await api('settings', {}, JSON.stringify({ last: r.name }));
 }
 async function openProject(name) {
   const d = await api('project-load', { name });
-  FIELDS.forEach(f => { if (d[f] != null) $(f).value = d[f]; if (!$(f).value && $(f).options) $(f).selectedIndex = 0; }); $('sweep').checked = !!d.sweep; setView(d.viewBg || ''); customBg = d.cards ? d.customBg || '' : '';
+  FIELDS.forEach(f => { if (d[f] != null) $(f).value = d[f]; if (!$(f).value && $(f).options) $(f).selectedIndex = 0; }); $('sweep').checked = !!d.sweep; $('flicker').checked = !!d.flicker; setView(d.viewBg || ''); customBg = d.cards ? d.customBg || '' : '';
   if (d.cards) cards = d.cards.map(k => newCard(k.style, k.text, { look: k.look || '', icons: k.icons || [], images: k.images || [] }));
   else { cards = fromText(d.text || ''); for (const k of cards) k.icons = d.icons?.[clean(k.text).split('\n')[0]] || []; } // v0.1 的舊專案
   $('project').value = name; selIm = null; showFmt(); select(0, true); await render();
@@ -252,7 +264,7 @@ $('updGo').onclick = guard(async () => {
 });
 
 // ── 其他事件 ──
-FIELDS.forEach(f => $(f).addEventListener('input', changed)); $('sweep').onchange = queueSave; $('project').onchange = queueSave;
+FIELDS.forEach(f => $(f).addEventListener('input', changed)); $('sweep').onchange = $('flicker').onchange = queueSave; $('project').onchange = queueSave;
 $('open').onchange = guard(async e => { const n = e.target.value; e.target.value = ''; if (!n || busy) return; clearTimeout(saver); await save(); await openProject(n); tell('已開啟「' + n + '」。'); });
 $('viewPick').onclick = () => $('viewFile').click(); $('viewReset').onclick = () => { setView(''); queueSave(); }; $('bgPick').onclick = () => $('bgFile').click(); $('bgReset').onclick = () => { customBg = ''; changed(); };
 $('viewFile').onchange = guard(async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { setView(await shrink(f, 1920, 1080, true)); queueSave(); } });

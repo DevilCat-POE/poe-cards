@@ -25,6 +25,8 @@
 <label>進場<select id="moveIn"></select></label><label>退場<select id="moveOut"></select></label>
 <label>轉場速度<select id="speed"><option value="0.25">快</option><option value="0.4" selected>標準</option><option value="0.7">慢</option></select></label><label>動態模糊<select id="blur"><option value="0">關</option><option value="0.012">輕微</option><option value="0.025" selected>標準</option><option value="0.05">強烈</option></select></label>
 <label>長度（秒）<input id="dur" type="number" min="2" max="20" step="0.5" value="5"></label><label>格率<select id="fps"><option>60</option><option>30</option></select></label></div>
+<button id="galOpen">看圖挑風格…</button>
+<label class="chk"><input type="checkbox" id="flicker">停留時偶爾閃一下故障</label>
 <label class="chk"><input type="checkbox" id="sweep">大字和標題條加一道掃光</label>
 </section>
 <section><h2>輸出</h2>
@@ -40,8 +42,9 @@
 </section></div>
 <section id="stage"><h2>字卡預覽</h2><div id="right"></div><div id="add"></div></section>
 </main>
+<dialog id="gal"><h2>看圖挑風格</h2><div class="galbar"><p class="tip">用你選到的那張字卡試給你看。點一下就套用。</p><label class="chk"><input type="radio" name="galTo" value="all" checked>套用到整支影片</label><label class="chk"><input type="radio" name="galTo" value="one">只套用這張</label><button id="galClose">關閉</button></div><div id="galGrid"></div></dialog>
 <dialog id="bulk"><h2>一次貼上整支影片的字卡</h2><p class="tip">空一行就是下一張，開頭用 [直] [橫] [大字] [條] [圖] 決定種類。沒改到的字卡會保留圖片。</p><textarea id="bulkText" spellcheck="false" aria-label="全部字卡的文字"></textarea><div class="row three"><button id="prompt">複製「請 Claude 寫字卡」的指令</button><button id="bulkCancel">取消</button><button class="go" id="bulkOk">套用</button></div></dialog>
 <input type="file" id="pick" accept="image/*" multiple hidden><input type="file" id="viewFile" accept="image/*" hidden><input type="file" id="bgFile" accept="image/*" hidden>
 <script>const TOKEN = '__TOKEN__';</script>
-<script src="bg.js"></script><script src="cards.js"></script><script src="styles2.js"></script><script src="styles3.js"></script><script src="anim.js"></script><script src="app.js"></script>
+<script src="bg.js"></script><script src="cards.js"></script><script src="styles2.js"></script><script src="styles3.js"></script><script src="styles4.js"></script><script src="anim.js"></script><script src="app.js"></script>
 </body></html>
