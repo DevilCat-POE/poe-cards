@@ -85,6 +85,24 @@ const FORMATS = names => `[直 3:12] 標題（最多 6 字，放畫面旁邊的�
 ${names.length ? `
 [迷因 9:40] 迷因名稱
 ` : ''}`;
+// 每種字卡要多少：0 不要、1 少量、2 普通、3 多用。標題條預設少量
+const MIX = { panel: ['側邊整理卡', '直', 3], pop: ['綜藝大字', '大字', 2], bar: ['標題條', '條', 1], wide: ['全螢幕段落卡', '橫', 1], motion: ['數字、對比、排行', '數字', 2] }, MIX_LV = ['不要', '少量', '普通', '多用'], MIX_CAP = [0, .1, .35, 1];
+const mixKey = s => isMotion(s) ? 'motion' : s, mixOf = mix => Object.fromEntries(Object.entries(MIX).map(([k, v]) => [k, mix?.[k] ?? v[2]])), capOf = (lv, total) => lv ? Math.max(lv === 3 ? total : 1, Math.round(total * MIX_CAP[lv])) : 0;
+function mixRule(mix, n) { // 寫進提示，讓 AI 一開始就照比例寫
+  const m = mixOf(mix), tag = k => k === 'motion' ? '[數字]、[對比]、[排行]' : `[${MIX[k][1]}]`, by = lv => Object.keys(MIX).filter(k => m[k] === lv).map(tag).join('、'), few = Object.keys(MIX).filter(k => m[k] === 1).map(k => `${tag(k)} 最多 ${capOf(1, n)} 張`).join('，');
+  return `- 種類比例要照做：${[by(3) && `以 ${by(3)} 為主`, by(2) && `${by(2)} 適量`, few && `${few}，只用在非它不可的地方`, by(0) && `完全不要用 ${by(0)}`].filter(Boolean).join('；')}。${m.bar < 2 && m.panel ? '同一段講了兩件以上的事，就合成一張 [直]，不要拆成好幾張 [條]。' : ''}`;
+}
+function recast(text, from, to) { // 換種類時把文字換成那一種的寫法
+  if (from === to) return text; const p = readCard(isList(from) && !/\n\n/.test(text) ? eachLine(from, text) : text), t = rich(chars(p.title));
+  if (isList(from) && !isList(to)) { const q = p.items[0]; return [t, q && (q.head ? q.head + '：' + q.body : q.body).split('\n')[0]].filter(Boolean).join('\n'); }
+  if (!isList(from) && isList(to)) return [t, p.lines.join('\n\n')].filter(Boolean).join('\n'); return text;
+}
+function applyMix(list, mix) { // 超過比例的：標題條改成大字或整理卡，不適合改的就拿掉
+  const m = mixOf(mix), real = list.filter(c => !isFun(c)), total = real.length, over = new Set();
+  for (const k of Object.keys(MIX)) { const l = real.filter(c => mixKey(c.style) === k), cap = capOf(m[k], total); if (l.length <= cap) continue; const keep = new Set([...Array(cap)].map((_, i) => l[Math.floor((i + .5) * l.length / cap)])); l.forEach(c => keep.has(c) || over.add(c)); }
+  const room = k => capOf(m[k], total) - real.filter(c => mixKey(c.style) === k && !over.has(c)).length, left = { pop: room('pop'), panel: room('panel') };
+  return list.flatMap(c => { if (!over.has(c)) return [c]; if (isMotion(c.style)) return []; const p = readCard(c.text), n = [...plain(p.title)].length, two = isList(c.style) ? p.items.length : p.lines.length, to = c.style !== 'panel' && left.panel > 0 && two > 1 ? 'panel' : c.style !== 'pop' && left.pop > 0 && n <= 9 ? 'pop' : ''; if (!to) return []; left[to]--; return [{ ...c, style: to, text: recast(c.text, c.style, to) }]; });
+}
 // 口語原句 → 可以上畫面的字卡。給 AI 看差別在哪
 const GOOD = `字幕：「我們現在常駐護甲大概就是四萬左右嘛」「然後你看這邊承受傷害有百分之二十五會套用到魔力」「每秒回血回百分之七」
 不行：[直] 護甲／然後你看這邊承受傷害：25%／四萬左右嘛
@@ -111,8 +129,8 @@ const planAsk = lines => `你是遊戲影片的企劃。下面是一支流亡黯
 
 字幕：
 ${lines.join('\n')}`;
-const askFor = (lines, n, memeNames = [], plan = '') => `你是遊戲影片的剪輯師，要幫一支流亡黯道影片做字卡。下面是字幕，每行開頭是時間。${plan ? '\n\n這支影片的整理（已經讀過整支）：\n' + plan.trim() + '\n' : ''}
-做 ${n} 張字卡。寧可少，也不要湊數：每一張都要能直接放進影片，不用再改字。
+const askFor = (lines, n, memeNames = [], plan = '', mix = null) => `你是遊戲影片的剪輯師，要幫一支流亡黯道影片做字卡。下面是字幕，每行開頭是時間。${plan ? '\n\n這支影片的整理（已經讀過整支）：\n' + plan.trim() + '\n' : ''}
+做${/^\d/.test(n) ? '最多 ' : ' '}${n} 張字卡。寧可少，也不要湊數：每一張都要能直接放進影片，不用再改字。
 
 一張好字卡要同時符合：
 1. 觀眾只看字卡、沒聽聲音也懂。
@@ -130,17 +148,19 @@ ${FORMATS(memeNames)}
 - 方括號裡的時間照字幕抄，用那段話開始的時間，並且照時間排序。兩張至少隔 6 秒。
 - 數值一定要在字幕那段時間附近真的有講到，不要自己算、不要補充。不確定就不做。
 - 明顯的錯字依上下文改正${plan ? '，名詞用上面「錯字」整理好的寫法' : ''}。同一件事只做一張。
-- 大部分用 [條]、[直]、[大字]；講到數值變化用 [數字]，兩邊比較用 [對比]，三個以上能比大小的數值才用 [排行]。[貼圖]${memeNames.length ? '和 [迷因]' : ''} 合計不超過六分之一，只放在有情緒的地方。
+${mixRule(mix, parseInt(n) || 20)}
+- 講到數值變化用 [數字]，兩邊比較用 [對比]，三個以上能比大小的數值才用 [排行]。[貼圖]${memeNames.length ? '和 [迷因]' : ''} 合計不超過六分之一，只放在有情緒的地方。
 - 貼圖名稱只能從這裡選：${[...Object.keys(CATS), ...Object.keys(SYMS)].join('、')}${memeNames.length ? `
 - 迷因名稱只能從這裡選，照抄：${memeNames.slice(0, 90).join(' ｜ ')}` : ''}
 - 輸出前自己檢查一次：每張拿掉前後文還看得懂嗎？數值對得上嗎？不行的就刪掉。
 
 字幕：
 ${lines.join('\n')}`;
-const reviewAsk = (list, cues, plan) => `你是很挑剔的影片總監。下面是剪輯師交來的字卡，每張附上那段時間的字幕原文。請審稿：
+const reviewAsk = (list, cues, plan, mix) => `你是很挑剔的影片總監。下面是剪輯師交來的字卡，每張附上那段時間的字幕原文。請審稿：
 - 刪掉：看不懂在講誰、口語原句、講到一半的句子、沒有資訊的、跟別張重複的。
 - 修正：數值或名詞跟字幕原文對不上的、太長的、標題太籠統的。字幕原文沒有的數值一律拿掉。
-- 好的照原樣留著。不要新增字卡，也不要改時間。
+- 好的照原樣留著。不要新增字卡，也不要改時間。可以換標記、把相鄰又同主題的幾張合成一張 [直]。
+${mixRule(mix, list.length)}
 
 ${plan ? '影片整理：\n' + plan.trim() + '\n\n' : ''}只輸出留下來的字卡，格式跟交來的完全一樣（[標記 時間] 開頭，重點之間空一行），不要附字幕，不要說明。
 

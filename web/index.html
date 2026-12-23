@@ -13,7 +13,7 @@
 <main>
 <div id="left">
 <section><h2 id="edTitle">編輯字卡</h2>
-<div class="row"><label>種類<select id="kind"></select></label><label>這張的風格<select id="cardLook"></select></label><label>這張的進場<select id="cardIn"></select></label><label>這張的退場<select id="cardOut"></select></label></div>
+<div class="row"><label>種類<select id="kind"></select></label><div class="withheart"><label>這張的風格<select id="cardLook"></select></label><button id="cardHeart"></button></div><label>這張的進場<select id="cardIn"></select></label><label>這張的退場<select id="cardOut"></select></label></div>
 <div id="tools" role="toolbar" aria-label="文字樣式"><span id="swatches"></span><input type="color" id="anyColor" value="#ff8800" title="自訂顏色"><button data-f="bold" title="粗體（Ctrl+B）"><b>粗</b></button><button data-f="line" title="底線（Ctrl+U）"><u>線</u></button><button data-f="mark" title="螢光筆"><mark>螢</mark></button><button data-f="hot" title="用這個風格的重點色">重點</button><button data-f="clear" title="清除樣式">清除</button></div>
 <div id="ed"><pre id="hl" aria-hidden="true"></pre><textarea id="text" spellcheck="false" aria-label="這張字卡的文字"></textarea></div>
 <p class="tip" id="tip"></p>
@@ -32,11 +32,12 @@
 <button id="bulkOpen">一次貼上整支影片的字卡…</button>
 </section>
 <section><h2>風格與動態</h2>
-<div class="row"><label>整支影片的風格<select id="look"></select></label><label>整理卡放哪邊<select id="side"><option value="right">右邊</option><option value="left">左邊</option></select></label>
+<div class="row"><div class="withheart"><label>整支影片的風格<select id="look"></select></label><button id="lookHeart"></button></div><label>整理卡放哪邊<select id="side"><option value="right">右邊</option><option value="left">左邊</option></select></label>
 <label>進場<select id="moveIn"></select></label><label>退場<select id="moveOut"></select></label>
 <label>轉場速度<select id="speed"><option value="0.25">快</option><option value="0.4" selected>標準</option><option value="0.7">慢</option></select></label><label>動態模糊<select id="blur"><option value="0">關</option><option value="0.012">輕微</option><option value="0.025" selected>標準</option><option value="0.05">強烈</option></select></label>
 <label>長度（秒）<input id="dur" type="number" min="2" max="20" step="0.5" value="5"></label><label>格率<select id="fps"><option>60</option><option>30</option></select></label></div>
 <label>停留時的動態<select id="hold"><option value="still">靜止</option><option value="in">慢慢推近</option><option value="out">慢慢拉遠</option></select></label>
+<label class="chk" id="onlyFavBox" hidden><input type="checkbox" id="onlyFav">風格選單只列我的最愛</label>
 <div class="row"><button id="galOpen">看圖挑風格…</button><button id="mvOpen">看動態挑轉場…</button></div>
 <label class="chk"><input type="checkbox" id="pulse">重點字出現時擴散一下</label>
 <label class="chk"><input type="checkbox" id="flicker">停留時偶爾閃一下故障</label>
@@ -69,10 +70,11 @@
 <dialog id="srt" class="pickdlg"><h2>從字幕檔產生字卡</h2><div class="srtbar">
 <div class="row3"><button class="go" id="srtPick">選字幕檔</button><span id="srtName"></span><button id="srtClose">關閉</button></div>
 <div class="row3"><button class="go" id="srtGo">一鍵產生整支影片的字卡</button><select id="srtDense" aria-label="要多少"><option value="few">少量，只做重點</option><option value="mid" selected>標準</option><option value="many" >大量，我自己刪</option></select><label class="chk"><input type="checkbox" id="srtFun" checked>也放貼圖和迷因</label><span id="srtHow"></span></div>
+<fieldset id="srtMix"><legend>每種要多少</legend></fieldset>
 <div class="row3"><button id="srtAi">用 AI 挑</button><button id="srtCopy">複製給 Claude</button><button id="srtLocal">離線規則挑（草稿）</button></div>
 <div class="row3"><textarea id="srtPaste" rows="2" placeholder="用「複製給 Claude」的話，把回覆整段貼在這裡" aria-label="Claude 的回覆"></textarea><button id="srtUse">讀取回覆</button></div>
 <details id="aiBox"><summary>AI 設定</summary><p class="tip" id="ccTip">直接用你的 Claude 帳號，用量算在你的訂閱額度，不另外收費。字幕文字會送給 Claude。第一次要安裝官方的 Claude Code 並登入一次，登入在 Claude 自己的畫面完成，這個工具碰不到你的帳號。</p><p class="tip" id="keyTip">按「用 AI 挑」時，字幕文字會送到你選的服務，費用算在你的金鑰。金鑰只存在你的電腦，不會上傳，更新也不會動到。還沒有金鑰的話，<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">到 Google AI Studio 申請</a>最快。免費額度的內容會被 Google 拿去改善產品，介意的話用付費方案或別家。</p><div class="row3"><select id="aiWho" aria-label="AI 服務"><option value="claudecode">Claude（用你的 Claude 帳號，不用金鑰）</option><option value="gemini">Google Gemini（有免費額度）</option><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="claude">Claude API 金鑰</option></select><input id="aiKey" type="password" autocomplete="off" aria-label="金鑰"><input id="aiModel" placeholder="模型名稱（留空自動選）" aria-label="模型名稱"><button id="aiSave">儲存</button><button id="ccSetup">安裝並登入 Claude</button><button id="aiFromSub">沿用字幕工坊的設定檔</button></div></details>
-<div class="row3"><button class="go" id="srtAdd" disabled>加入勾選的字卡（0）</button><button id="srtAll">全選／全不選</button><p id="srtMsg" class="tip" role="status"></p></div></div><div id="srtGrid" class="pickgrid"></div></dialog>
+<div class="row3"><button class="go" id="srtAdd" disabled>加入勾選的字卡（0）</button><button id="srtAll">全選／全不選</button><select id="srtTurn" aria-label="把勾選的換成別的種類"><option value="">把勾選的換成…</option><option value="panel">側邊整理卡</option><option value="pop">綜藝大字</option><option value="bar">標題條</option><option value="wide">全螢幕段落卡</option></select><p id="srtMsg" class="tip" role="status"></p></div></div><div id="srtGrid" class="pickgrid"></div></dialog>
 <dialog id="stk" class="pickdlg"><h2>綜藝貼圖和迷因</h2><div class="galbar"><label>看哪一種<select id="stkKind"><option value="">全部</option><option value="sym">綜藝符號</option><option value="cat">貓貓表情</option><option value="video">我的迷因影片</option><option value="image">我的圖片</option><option value="audio">我的音檔</option></select></label><label>搜尋<input id="stkFind" placeholder="例如：傻眼、damage"></label><label>放到哪裡<select id="stkTo"><option value="new">做成新的一張</option><option value="card">加到選到的字卡上</option></select></label><button id="memeDir">換迷因資料夾</button><button id="stkClose">關閉</button></div><div id="stkGrid" class="pickgrid stkgrid"></div><p id="stkMsg" class="tip" role="status"></p></dialog>
 <dialog id="vio" class="pickdlg"><h2>動態元件和綜藝橋段</h2><div class="galbar"><p class="tip">用現在的風格配色。滑鼠移上去看動態，點一下就放進影片。</p><button id="vioClose">關閉</button></div><div id="vioGrid" class="pickgrid"></div></dialog>
 <dialog id="mvs" class="pickdlg"><h2>看動態挑轉場</h2><div class="galbar"><p class="tip">滑鼠移上去看動態，點一下就套用並試聽。</p><label class="chk"><input type="checkbox" class="favOnly">只看我的最愛</label><label>套用到<select id="mvWhen"><option value="both">進場和退場</option><option value="in">只有進場</option><option value="out">只有退場</option></select></label><label>範圍<select id="mvTo"><option value="all">整支影片</option><option value="one">只有這張</option></select></label><button id="mvClose">關閉</button></div><div id="mvGrid" class="pickgrid"></div></dialog>

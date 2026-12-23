@@ -48,7 +48,7 @@ async function options(k) {
 // ── 預覽 ──
 function figure(k) {
   const f = document.createElement('figure'); f.dataset.id = k.id;
-  f.innerHTML = '<div class="view"><canvas></canvas></div><figcaption><span></span><button class="pv">播放</button><button class="ad">放圖片</button><button class="ic">重點圖示</button><button class="zm">放大</button><button class="fv" aria-pressed="false">收藏</button><button class="sv">存 PNG</button><button class="mv">存影片</button><button class="rm">刪除</button><div class="imbar" hidden></div></figcaption>';
+  f.innerHTML = '<div class="view"><canvas></canvas></div><figcaption><span></span><button class="pv">播放</button><button class="ad">放圖片</button><button class="ic">重點圖示</button><button class="zm">放大</button><button class="fv" aria-pressed="false">收藏</button><button class="sv">存 PNG</button><button class="mv">存影片</button><button class="rm">刪除</button><div class="imbar" hidden></div></figcaption>'; if (!isFun(k)) f.querySelector('.pv').before(kindPick(k.style, to => { const c = cards.find(x => x.id === k.id); c.text = recast(clean(c.text), c.style, to); c.style = to; c.box = null; select(cards.indexOf(c), true); changed(); }));
   const card = () => cards.find(c => c.id === k.id), on = (c, fn) => f.querySelector(c).onclick = guard(fn);
   f.addEventListener('pointerdown', () => select(cards.indexOf(card())), true);
   on('.pv', () => play(card())); on('.sv', () => batch([card()], 'png')); on('.mv', () => batch([card()], 'video'));
@@ -83,7 +83,7 @@ async function render() {
   }
   label(); favMarks();
 }
-const label = () => cards.forEach((k, i) => { const e = figOf(k)?.querySelector('span'); if (e) e.textContent = `${i + 1}　${NAMES[k.style]}　${titleOf(k)}${k.t == null ? '' : '　' + clock(k.t)}${k.no && k.noT === titleOf(k) ? '　已輸出 ' + String(k.no).padStart(3, '0') : ''}${k.chk ? '　⚠ 數值字幕裡沒聽到，請核對' : ''}`; });
+const label = () => cards.forEach((k, i) => { const kp = figOf(k)?.querySelector('.kindpick'); if (kp) { kp.hidden = !PLAIN.includes(k.style); kp.value = k.style; } const e = figOf(k)?.querySelector('span'); if (e) e.textContent = `${i + 1}　${NAMES[k.style]}　${titleOf(k)}${k.t == null ? '' : '　' + clock(k.t)}${k.no && k.noT === titleOf(k) ? '　已輸出 ' + String(k.no).padStart(3, '0') : ''}${k.chk ? '　⚠ 數值字幕裡沒聽到，請核對' : ''}`; });
 const favMarks = () => cards.forEach(c => { const b = figOf(c)?.querySelector('.fv'); if (b) { const on = fav.cards.some(x => x.text === c.text && x.style === c.style && x.look === (c.look || $('look').value)); b.setAttribute('aria-pressed', on); b.textContent = on ? '已收藏' : '收藏'; } });
 const saveFav = () => api('fav-save', {}, JSON.stringify(fav));
 const mark = () => { for (const f of right.children) f.classList.toggle('on', !!cards[sel] && f.dataset.id == cards[sel].id); };
@@ -146,7 +146,7 @@ const TIPS = { panel: '第一行是標題。重點寫成「重點：說明」。
 function select(i, force) {
   i = Math.max(0, Math.min(cards.length - 1, i)); if (i === sel && !force) return; if (selIm && !cards[i]?.images.includes(selIm)) { const old = cards.find(k => k.images.includes(selIm)); selIm = null; if (old) overlay(old); }
   sel = i; const k = cards[i]; ['kind', 'cardLen', 'cardT', 'cardLook', 'cardIn', 'cardOut', 'z2', 'z2All', 'markOne', 'text', 'mvUp', 'mvDown', 'dup', 'del'].forEach(x => $(x).disabled = !k); mark();
-  $('edTitle').textContent = k ? `編輯第 ${i + 1} 張` : '還沒有字卡'; $('text').value = k ? k.text : ''; if (k) { $('kind').value = k.style; $('cardLook').value = k.look; $('cardIn').value = k.moveIn; $('cardOut').value = k.moveOut; } $('tip').textContent = k ? TIPS[k.style] || MOTION_TIP[k.style] : '按右下角新增一張。'; paint(); showSnd(); showZ2();
+  $('edTitle').textContent = k ? `編輯第 ${i + 1} 張` : '還沒有字卡'; $('text').value = k ? k.text : ''; if (k) { $('kind').value = k.style; $('cardLook').value = k.look; $('cardIn').value = k.moveIn; $('cardOut').value = k.moveOut; heartLook(); } $('tip').textContent = k ? TIPS[k.style] || MOTION_TIP[k.style] : '按右下角新增一張。'; paint(); showSnd(); showZ2();
 }
 const marking = one => () => { // 一鍵畫重點，可以復原
   const l = (one ? [cards[sel]] : cards).filter(k => k && k.style !== 'image' && !isFun(k) && !isMotion(k.style)), old = l.map(k => k.text); let n = 0; l.forEach(k => { const t = autoMark(k.style, clean(k.text)); if (t !== clean(k.text)) { k.text = t; n++; } });
@@ -219,8 +219,13 @@ const fill = (id, map, first) => { if (first) $(id).add(new Option(first, '')); 
 const ORDER = ['doc', 'stone', 'glass', 'swiss', 'occult', 'item', 'ink', 'grace', 'souls', 'joker', 'under', 'cabin', 'phantom', 'punk', 'cyber', 'brutal', 'chrome', 'neon', 'comic', 'arena', 'hud', 'chat', 'receipt', 'sumi', 'tarot', 'wanted', 'news', 'vhs', 'pixel', 'blueprint', 'tape', 'cat', 'manga', 'film', 'dossier', 'chalk', 'terminal', 'lava', 'stained', 'neko'], LOOKS = Object.fromEntries(ORDER.map(k => [k, STYLE_NAMES[k]]));
 const OUT_NAMES = { ...MOVES, left: '往左邊滑', right: '往右邊滑', up: '往下滑', down: '往上滑', grow: '縮小', punch: '放大淡出', wipe: '橫向收起', none: '直接消失', crt: '電視關機', split: '上下分開', blinds: '百葉窗收起', iris: '圓形收起', slam: '震動放大', spin: '旋轉甩出', stretch: '壓扁彈出', soft: '柔滑淡去', mask: '遮罩收起', focus: '失焦', zoomblur: '鏡頭拉遠', whip: '甩鏡離開', shatter: '碎裂飛散', echo: '殘影滑出' };
 const kinds = l => l.filter((v, i) => l.indexOf(v) === i), group = (sel, label, list, names) => { if (!list.length) return; const o = document.createElement('optgroup'); o.label = label; list.forEach(v => o.append(new Option(names[v], v))); sel.append(o); };
+function heartLook() { // 選單旁邊的愛心：收藏現在這個風格
+  for (const [h, id] of [['lookHeart', 'look'], ['cardHeart', 'cardLook']]) { const n = $(id).value || $('look').value, on = fav.looks.includes(n), b = $(h); b.textContent = on ? '♥' : '♡'; b.setAttribute('aria-pressed', on); b.title = b.ariaLabel = (on ? '取消收藏' : '收藏') + '「' + (LOOKS[n] || '') + '」'; }
+  $('onlyFav').checked = fav.onlyFav !== false; $('onlyFavBox').hidden = !fav.looks.length;
+}
 function fillPickers() { // 最愛排最前面，收藏變動時重排
-  for (const [id, first] of [['look', ''], ['cardLook', '跟整支影片一樣']]) { const e = $(id), v = e.value; e.replaceChildren(); if (first) e.add(new Option(first, '')); const f = fav.looks.filter(n => LOOKS[n]); group(e, '♥ 我的最愛', f, LOOKS); group(e, '全部風格', ORDER.filter(n => !f.includes(n)), LOOKS); e.value = v || (first ? '' : 'doc'); }
+  for (const [id, first] of [['look', ''], ['cardLook', '跟整支影片一樣']]) { const e = $(id), v = e.value; e.replaceChildren(); if (first) e.add(new Option(first, '')); const f = fav.looks.filter(n => LOOKS[n]); group(e, '♥ 我的最愛', f, LOOKS); group(e, f.length ? '其他風格' : '全部風格', ORDER.filter(n => !f.includes(n)), LOOKS); if (f.length && fav.onlyFav !== false) { e.lastElementChild.hidden = true; e.add(new Option('看全部風格…', '__all')); } e.value = v || (first ? '' : 'doc'); }
+  heartLook();
   for (const [id, first, names] of [['moveIn', '', MOVES], ['moveOut', '', OUT_NAMES], ['cardIn', '跟整支影片一樣', MOVES], ['cardOut', '跟整支影片一樣', OUT_NAMES]]) { const e = $(id), v = e.value; e.replaceChildren(); if (first) e.add(new Option(first, '')); const f = fav.moves.filter(n => MOVES[n]); group(e, '♥ 我的最愛', f, names); for (const [g, l] of Object.entries(MOVE_GROUPS)) group(e, g, l.filter(n => !f.includes(n)), names); e.value = v || (first ? '' : 'auto'); }
 }
 fill('kind', Object.fromEntries(Object.entries(NAMES).filter(([n]) => !isMotion(n)))); group($('kind'), '動態元件', Object.keys(MOTIONS), MOTIONS); for (const o of $('kind').options) if (o.value === 'stick' || o.value === 'meme') o.disabled = true; fillPickers();
@@ -242,7 +247,7 @@ async function showLooks() {
   const list = favFirst(ORDER, 'looks', $('gal').querySelector('.favOnly').checked); if (!list.length) return emptyNote(g, '還沒有收藏。取消勾選，再點喜歡的風格右上角的愛心。');
   for (const n of list) {
     const q = tile(g, 'looks', n, LOOKS[n], (k.look || $('look').value) === n);
-    q.b.onclick = () => { if (document.querySelector('[name=galTo]:checked').value === 'one' && cards[sel]) cards[sel].look = n; else { $('look').value = n; cards.forEach(z => z.look = ''); } if (cards[sel]) $('cardLook').value = cards[sel].look; $('gal').close(); showZ2(); changed(); };
+    q.b.onclick = () => { if (document.querySelector('[name=galTo]:checked').value === 'one' && cards[sel]) cards[sel].look = n; else { $('look').value = n; cards.forEach(z => z.look = ''); } if (cards[sel]) $('cardLook').value = cards[sel].look; $('gal').close(); heartLook(); showZ2(); changed(); };
     await drawCard(v, c, { ...o, look: n, images: [] }); if (me !== pickRun) return; q.x.drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
   }
 }
@@ -270,6 +275,12 @@ async function showFavs() {
     await drawCard(v, parsed(k), await options(k)); if (me !== pickRun) return; q.x.drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
   }
 }
+for (const [h, id] of [['lookHeart', 'look'], ['cardHeart', 'cardLook']]) {
+  $(h).onclick = guard(async () => { const n = $(id).value || $('look').value, had = fav.looks.includes(n), one = !fav.looks.length; fav.looks = had ? fav.looks.filter(x => x !== n) : [...fav.looks, n]; fillPickers(); await saveFav(); tell(had ? `「${LOOKS[n]}」已從最愛移除。` : `「${LOOKS[n]}」加入最愛。${one && fav.onlyFav !== false ? '風格選單現在只列最愛，要看其他的選「看全部風格…」。' : ''}`); });
+  let last = ''; const e = $(id), keep = () => { if (e.value !== '__all') last = e.value; }; e.addEventListener('pointerdown', keep); e.addEventListener('focus', keep);
+  e.addEventListener('input', q => { if (e.value !== '__all') return heartLook(); q.stopImmediatePropagation(); e.value = last; document.querySelector(`[name=galTo][value=${id === 'look' ? 'all' : 'one'}]`).checked = true; $('gal').querySelector('.favOnly').checked = false; guard(showLooks)(); }, true);
+}
+$('onlyFav').onchange = guard(async () => { fav.onlyFav = $('onlyFav').checked; fillPickers(); await saveFav(); });
 $('galOpen').onclick = guard(showLooks); $('mvOpen').onclick = guard(showMoves); $('gal').querySelector('.favOnly').onchange = guard(showLooks); $('mvs').querySelector('.favOnly').onchange = guard(showMoves);
 $('galClose').onclick = () => $('gal').close(); $('mvClose').onclick = () => $('mvs').close(); $('favClose').onclick = () => $('favs').close(); for (const d of ['gal', 'mvs', 'favs']) $(d).onclose = () => pickRun++;
 { const b = document.createElement('button'); b.textContent = '♥ 我的字卡'; b.id = 'favOpen'; b.onclick = guard(showFavs); $('add').append(b); }
@@ -371,18 +382,23 @@ const srtSay = (s, bad) => { $('srtMsg').textContent = s; $('srtMsg').className 
 const TAG_ANY = new RegExp(`^\\s*[\\[［【](?:${Object.keys(TAGS).join('|')})`, 'm');
 const tagged = s => { const i = s.search(TAG_ANY); return i < 0 ? [] : parseCards(s.slice(i), 'bar').filter(c => c.text.trim()); }; // 開頭的客套話不算
 const needSrt = () => { if (!srt.cues.length) throw new Error('先選字幕檔。'); };
-let picked = new Set(), aiBusy = false;
+let picked = new Set(), aiBusy = false, srtMix = mixOf();
+for (const [k, [n]] of Object.entries(MIX)) { const l = document.createElement('label'), e = document.createElement('select'); MIX_LV.forEach((t, i) => e.add(new Option(t, i))); e.dataset.k = k; e.onchange = guard3(async () => { srtMix[k] = +e.value; await api('settings', {}, JSON.stringify({ srtMix })); }); l.append(n, e); $('srtMix').append(l); }
+const showMix = () => $('srtMix').querySelectorAll('select').forEach(e => { e.value = srtMix[e.dataset.k]; });
+const PLAIN = ['panel', 'pop', 'bar', 'wide'], kindPick = (now, fn) => { const e = document.createElement('select'); e.className = 'kindpick'; e.ariaLabel = '這張的種類'; for (const s of [...PLAIN, ...(PLAIN.includes(now) ? [] : [now])]) e.add(new Option(NAMES[s], s)); e.value = now; e.onchange = () => fn(e.value); return e; };
+const recandid = (c, to) => { if (isFun(c)) return; c.text = recast(c.text, c.style, to); c.style = to; c.len = SECS(c); }, candName = (c, k) => `${c.t == null ? '' : clock(c.t) + '　'}${NAMES[c.style]}　${titleOf(k)}${c.used ? '（已加入）' : ''}${c.chk ? '　⚠ 核對數值' : ''}`;
+$('srtTurn').onchange = guard3(async () => { const to = $('srtTurn').value, was = new Set(picked); $('srtTurn').value = ''; if (!to) return; const l = [...picked].map(i => srt.cand[i]).filter(c => !isFun(c)); if (!l.length) throw new Error('先點圖勾選要換的字卡。'); l.forEach(c => recandid(c, to)); queueSave(); await showCands(); picked = was; srtSay(`${l.length} 張換成「${NAMES[to]}」。`); });
 const SECS = c => ({ bar: 4, pop: 2.6, stick: 1.8, meme: 0, wide: 7, count: 4, subs: 4.5, spot: 3, timer: 0, notice: 4 })[c.style] ?? Math.min(9, 2.5 + 1.8 * c.text.split('\n\n').length); // 沒指定長度時，照種類給
 const asCand = c => ({ style: c.style, t: c.t ?? null, text: isFun(c) || isMotion(c.style) ? c.text : autoMark(c.style, c.text), len: SECS(c), chk: !!c.chk, used: false });
 function setCands(l, how) { srt.cand = l.map(asCand); picked = new Set(); queueSave(); if (!l.length) srtSay('沒有找到適合的地方。', true); else srtSay(`${how}，共 ${l.length} 張候選。點圖勾選，再按「加入勾選的字卡」，加入後都能再改。`); return showCands(); }
-function showSrt() { if (!$('srt').open) $('srt').showModal(); $('srtName').textContent = srt.cues.length ? `${srt.name}（${srt.cues.length} 句，到 ${clock(srt.cues.at(-1)[0])}）` : '還沒選字幕檔'; return showCands(); }
+function showSrt() { showMix(); if (!$('srt').open) $('srt').showModal(); $('srtName').textContent = srt.cues.length ? `${srt.name}（${srt.cues.length} 句，到 ${clock(srt.cues.at(-1)[0])}）` : '還沒選字幕檔'; return showCands(); }
 const cuesOf = () => srt.cues.map(([t, text], i) => ({ t, text, e: srt.cues[i + 1]?.[0] ?? t + 2 }));
 async function showCands() {
   const g = $('srtGrid'), me = ++pickRun, v = newCanvas(W, H); g.replaceChildren(); const count = () => { $('srtAdd').textContent = `加入勾選的字卡（${picked.size}）`; $('srtAdd').disabled = !picked.size; }; count();
   for (const [i, c] of srt.cand.entries()) {
-    const k = fromCand(c); k.vs = i; if (!await dress(k)) { c.used = true; continue; } if (me !== pickRun) return; const q = tile(g, null, '', `${c.t == null ? '' : clock(c.t) + '　'}${NAMES[c.style]}　${titleOf(k)}${c.used ? '（已加入）' : ''}${c.chk ? '　⚠ 核對數值' : ''}`, picked.has(i));
+    const k = fromCand(c); k.vs = i; if (!await dress(k)) { c.used = true; continue; } if (me !== pickRun) return; const q = tile(g, null, '', candName(c, k), picked.has(i));
     q.b.onclick = () => { picked.has(i) ? picked.delete(i) : picked.add(i); q.b.setAttribute('aria-pressed', picked.has(i)); count(); }; if (c.used) q.d.style.opacity = .5;
-    q.d.dataset.i = i; await drawCard(v, parsed(k), await options(k)); if (me !== pickRun) return; q.x.drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
+    q.d.dataset.i = i; if (!isFun(c) && !c.used) q.d.append(kindPick(c.style, guard3(async to => { recandid(c, to); queueSave(); const n = fromCand(c), z = newCanvas(W, H); n.vs = i; await drawCard(z, parsed(n), await options(n)); q.x.clearRect(0, 0, 480, 270); q.x.drawImage(z, 0, 0, 480, 270); q.b.lastChild.textContent = candName(c, n); }))); await drawCard(v, parsed(k), await options(k)); if (me !== pickRun) return; q.x.drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
   }
 }
 async function readSrt(f) {
@@ -392,9 +408,9 @@ async function readSrt(f) {
 $('srtOpen').onclick = guard(async () => { await loadAi(); const r = showSrt(); sayHow(); return r; }); $('srtClose').onclick = () => $('srt').close(); $('srt').onclose = () => pickRun++; $('srtPick').onclick = () => $('srtFile').click();
 $('srtFile').onchange = guard3(async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await readSrt(f); });
 $('srt').ondragover = e => e.preventDefault(); $('srt').ondrop = guard3(async e => { e.preventDefault(); if (e.dataTransfer.files[0]) await readSrt(e.dataTransfer.files[0]); });
-$('srtLocal').onclick = guard3(() => { needSrt(); return memeNames().then(n => setCands(pickCards(cuesOf(), $('srtDense').value, $('srtFun').checked ? n : []).filter(c => $('srtFun').checked || !isFun(c)), '用規則挑好了')); });
-$('srtCopy').onclick = guard3(async () => { needSrt(); const l = cueLines(cuesOf()); await navigator.clipboard.writeText(askFor(l, `大約 ${Math.max(5, Math.round(srt.cues.at(-1)[0] / DENSITY[$('srtDense').value]))} `, $('srtFun').checked ? await memeNames() : [])); srtSay('已複製。貼給 Claude，再把整段回覆貼到下面的框。'); $('srtPaste').focus(); });
-$('srtUse').onclick = guard3(() => { const l = vet(tagged($('srtPaste').value), cuesOf()); if (!TAG_ANY.test($('srtPaste').value)) throw new Error('看不到 [直]、[條] 這類標記，請把 Claude 的回覆整段貼上。'); $('srtPaste').value = ''; return setCands(l, '讀好 Claude 的回覆了'); });
+$('srtLocal').onclick = guard3(() => { needSrt(); return memeNames().then(n => setCands(applyMix(pickCards(cuesOf(), $('srtDense').value, $('srtFun').checked ? n : []).filter(c => $('srtFun').checked || !isFun(c)), srtMix), '用規則挑好了')); });
+$('srtCopy').onclick = guard3(async () => { needSrt(); const l = cueLines(cuesOf()); await navigator.clipboard.writeText(askFor(l, String(Math.max(5, Math.round(srt.cues.at(-1)[0] / DENSITY[$('srtDense').value]))), $('srtFun').checked ? await memeNames() : [], '', srtMix)); srtSay('已複製。貼給 Claude，再把整段回覆貼到下面的框。'); $('srtPaste').focus(); });
+$('srtUse').onclick = guard3(() => { const l = applyMix(vet(tagged($('srtPaste').value), cuesOf()), srtMix); if (!TAG_ANY.test($('srtPaste').value)) throw new Error('看不到 [直]、[條] 這類標記，請把 Claude 的回覆整段貼上。'); $('srtPaste').value = ''; return setCands(l, '讀好 Claude 的回覆了'); });
 let aiModels = {};
 function showWho() { // Claude 帳號不用金鑰，其他家才要
   const cc = $('aiWho').value === 'claudecode', has = ($('aiWho').dataset.has || '').split(',').includes('claudecode'); $('ccTip').hidden = $('ccSetup').hidden = !cc; $('keyTip').hidden = $('aiKey').hidden = $('aiFromSub').hidden = cc; $('ccSetup').textContent = has ? '重新登入 Claude' : '安裝並登入 Claude'; $('aiModel').placeholder = cc ? '模型（留空用 Sonnet）' : '模型名稱（留空自動選）';
@@ -411,17 +427,17 @@ async function askAi() { // 分段送給 AI，回傳候選
     const cues = cuesOf(), lines = cueLines(cues), who = { provider: $('aiWho').value }, ask = async p => (await api('ai', who, p)).text, names = $('srtFun').checked ? await memeNames() : [], steps = [[]]; let size = 0; // 三步：讀完整支 → 分段寫 → 審稿
     for (const l of lines) { if (size + l.length > 14000) { steps.push([]); size = 0; } steps.at(-1).push(l); size += l.length; }
     srtSay('第 1 步：AI 先把整支字幕讀完，整理重點和錯字…'); const plan = (await ask(planAsk(lines))).slice(0, 6000), per = srt.cues.at(-1)[0] / DENSITY[$('srtDense').value] / steps.length, all = [];
-    for (const [i, p] of steps.entries()) { srtSay(`第 2 步：寫字卡 ${i + 1}／${steps.length}`); all.push(...tagged(await ask(askFor(p, `最多 ${Math.max(4, Math.round(per))} `, names, plan)))); }
-    let good = vet(all, cues); if (good.length > 2) { srtSay(`第 3 步：審稿，把 ${good.length} 張裡面不好的刪掉…`); try { const kept = vet(tagged(await ask(reviewAsk(good, cues, plan))), cues); if (kept.length >= good.length * .3) good = kept; } catch { srtSay('審稿這步沒有成功，先用寫好的版本。'); } }
-    return good.filter(c => $('srtFun').checked || !isFun(c));
+    for (const [i, p] of steps.entries()) { srtSay(`第 2 步：寫字卡 ${i + 1}／${steps.length}`); all.push(...tagged(await ask(askFor(p, String(Math.max(4, Math.round(per))), names, plan, srtMix)))); }
+    let good = vet(all, cues); if (good.length > 2) { srtSay(`第 3 步：審稿，把 ${good.length} 張裡面不好的刪掉…`); try { const kept = vet(tagged(await ask(reviewAsk(good, cues, plan, srtMix))), cues); if (kept.length >= good.length * .3) good = kept; } catch { srtSay('審稿這步沒有成功，先用寫好的版本。'); } }
+    return applyMix(good.filter(c => $('srtFun').checked || !isFun(c)), srtMix);
   } finally { aiBusy = false; $('srtAi').disabled = $('srtGo').disabled = false; }
 }
 $('srtAi').onclick = guard3(async () => { needSrt(); const l = await askAi(); if (l.length) await setCands(l, 'AI 挑好了'); });
 const hasAi = () => ($('aiWho').dataset.has || '').split(',').includes($('aiWho').value), sayHow = () => { $('srtHow').textContent = hasAi() ? '會用你設定的 AI：讀完整支 → 寫 → 審稿' : '還沒設定 AI。離線規則只看得懂提問、條列和前後數值，張數會很少'; };
 $('srtGo').onclick = guard3(async () => { // 一鍵：產生、畫重點、排時間、全部放進來
-  needSrt(); if (aiBusy) return; await loadAi(); sayHow(); const ai = hasAi(), l = ai ? await askAi() : pickCards(cuesOf(), $('srtDense').value, [], true).filter(c => $('srtFun').checked || !isFun(c)); if (!l.length) throw new Error(ai ? '這份字幕找不到適合的地方。' : '離線規則挑不出能直接用的。在下面「AI 設定」登入 Claude，效果會差很多。');
+  needSrt(); if (aiBusy) return; await loadAi(); sayHow(); const ai = hasAi(), l = ai ? await askAi() : applyMix(pickCards(cuesOf(), $('srtDense').value, [], true), srtMix).filter(c => $('srtFun').checked || !isFun(c)); if (!l.length) throw new Error(ai ? '這份字幕找不到適合的地方。' : '離線規則挑不出能直接用的。在下面「AI 設定」登入 Claude，效果會差很多。');
   srtSay('正在做字卡…'); srt.cand = l.map(c => ({ ...asCand(c), used: true })); picked = new Set(); const fresh = await dressAll(srt.cand.map(fromCand)), ink = $('look').value === 'ink'; fresh.forEach((k, i) => { shake(k); if (ink) k.va = i % INK_VARS.length; });
-  $('srt').close(); await addByTime(fresh); const odd = fresh.filter(k => k.chk).length; tell(`產生 ${fresh.length} 張，照影片時間排好了。不要的按「刪除」。${odd ? `有 ${odd} 張的數值在字幕裡對不到，已標 ⚠，請核對。` : ''}${ai ? '' : '這是離線規則挑的，只留比較確定的。想要完整一套，請到「AI 設定」登入 Claude。'}`); const b = document.createElement('button'); b.textContent = '全部復原'; b.className = 'link'; b.onclick = guard(async () => { const s = new Set(fresh); cards = cards.filter(k => !s.has(k)); select(0, true); await render(); queueSave(); tell(''); }); $('msg').append(' ', b);
+  $('srt').close(); await addByTime(fresh); const odd = fresh.filter(k => k.chk).length, tally = Object.entries(fresh.reduce((a, k) => (a[NAMES[k.style]] = (a[NAMES[k.style]] || 0) + 1, a), {})).map(([n, c]) => `${n} ${c}`).join('、'); tell(`產生 ${fresh.length} 張（${tally}），照影片時間排好了。不要的按「刪除」。${odd ? `有 ${odd} 張的數值在字幕裡對不到，已標 ⚠，請核對。` : ''}${ai ? '' : '這是離線規則挑的，只留比較確定的。想要完整一套，請到「AI 設定」登入 Claude。'}`); const b = document.createElement('button'); b.textContent = '全部復原'; b.className = 'link'; b.onclick = guard(async () => { const s = new Set(fresh); cards = cards.filter(k => !s.has(k)); select(0, true); await render(); queueSave(); tell(''); }); $('msg').append(' ', b);
 });
 $('srtAll').onclick = guard3(() => { const on = picked.size < srt.cand.filter(c => !c.used).length; picked = new Set(on ? srt.cand.map((c, i) => c.used ? -1 : i).filter(i => i >= 0) : []); $('srtGrid').querySelectorAll('.tile').forEach(d => d.firstChild.setAttribute('aria-pressed', picked.has(+d.dataset.i))); $('srtAdd').textContent = `加入勾選的字卡（${picked.size}）`; $('srtAdd').disabled = !picked.size; });
 $('srtAdd').onclick = guard(async () => { // 照影片時間插進去
@@ -507,7 +523,8 @@ let trash; $('del').onclick = () => dropCard(sel);
 function dropCard(i) { trash = [i, cards.splice(i, 1)[0]]; if (i < sel) sel--; select(Math.min(sel, cards.length - 1), true); changed(); tell('已刪除「' + titleOf(trash[1]) + '」。'); const b = document.createElement('button'); b.textContent = '復原'; b.className = 'link'; b.onclick = () => { cards.splice(trash[0], 0, trash[1]); select(trash[0], true); changed(); tell(''); }; $('msg').append(' ', b); }
 
 $('bulkOpen').onclick = () => { $('bulkText').value = toText(); $('bulk').showModal(); }; $('bulkCancel').onclick = () => $('bulk').close();
-$('bulkOk').onclick = guard(async () => { const before = new Set(cards.map(k => k.id)), old = [...cards]; cards = fromText($('bulkText').value).map(n => { const i = old.findIndex(o => titleOf(o) === titleOf(n)); if (i < 0) return n; const o = old.splice(i, 1)[0]; return { ...o, t: n.t ?? o.t, style: n.style, text: n.text, nm: n.nm, ...(o.style === n.style ? {} : { box: null }) }; }); $('bulk').close(); cards = await dressAll(cards); const fresh = cards.filter(k => !k.vs && !k.va && !before.has(k.id) && !isFun(k)); if (fresh.length > 5) fresh.forEach((k, i) => { shake(k); k.va = i % INK_VARS.length; }); select(0, true); changed(); });
+$('bulkOk').onclick = guard(async () => { const sub = parseSrt($('bulkText').value); if (sub.length > 1) { srt = { name: '貼上的字幕', cues: sub.map(c => [Math.round(c.t * 10) / 10, c.text]), cand: [] }; $('bulk').close(); queueSave(); await loadAi(); sayHow(); const w = showSrt(); srtSay('這是字幕檔，已經幫你讀進來了。按「一鍵產生整支影片的字卡」。'); return w; } // 整份 SRT 貼錯地方
+  const before = new Set(cards.map(k => k.id)), old = [...cards]; cards = fromText($('bulkText').value).map(n => { const i = old.findIndex(o => titleOf(o) === titleOf(n)); if (i < 0) return n; const o = old.splice(i, 1)[0]; return { ...o, t: n.t ?? o.t, style: n.style, text: n.text, nm: n.nm, ...(o.style === n.style ? {} : { box: null }) }; }); $('bulk').close(); cards = await dressAll(cards); const fresh = cards.filter(k => !k.vs && !k.va && !before.has(k.id) && !isFun(k)); if (fresh.length > 5) fresh.forEach((k, i) => { shake(k); k.va = i % INK_VARS.length; }); select(0, true); changed(); });
 
 async function play(k) {
   if (busy) return; if (k.style === 'meme') return playMeme(k); clearTimeout(timer); await render(); const me = playing, f = figOf(k), A = await makeAnim(parsed(k), await options(k)), v = newCanvas(VW, VH), c = v.getContext('2d');
@@ -666,7 +683,7 @@ guard(async () => {
   new EventSource('/alive'); showFmt();
   const s = await api('state'); $('ver').textContent = 'v' + s.version; $('out').value = s.out;
   fav = { ...fav, ...await api('fav-load') }; if (!(fav.rev >= REV)) { fav.cards = fav.cards.map(x => ({ ...x, text: upText(x.style, x.text) })); fav.rev = REV; if (fav.cards.length) await saveFav(); } fillPickers();
-  s.projects.forEach(n => $('open').add(new Option(n, n)));
+  srtMix = mixOf(s.settings.srtMix); s.projects.forEach(n => $('open').add(new Option(n, n)));
   if (s.settings.last && s.projects.includes(s.settings.last)) await openProject(s.settings.last); else { cards = fromText(FIRST); select(0, true); await render(); tell('這是範例，點右邊的字卡就能改。'); }
   loaded = true; if (!s.ffmpeg) tell('找不到 ffmpeg，目前只能存 PNG。重新雙擊「一鍵安裝並啟動.bat」就會安裝。', true);
   checkUpdate(true, s.settings.skip); document.body.dataset.ready = 1;
