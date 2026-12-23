@@ -10,18 +10,21 @@ const F = {
   round: s => `400 ${s}px "Huninn", "Microsoft JhengHei", sans-serif`,
 };
 
-function parseCards(text, def) {
-  return text.replace(/\r/g, '').split(/\n\s*\n/).map(b => b.split('\n').map(s => s.trim()).filter(Boolean))
-    .filter(b => b.length).map(lines => {
-      let style = def;
-      const m = lines[0].match(/^[\[［【](直|橫|大字|條|圖)[\]］】]\s*/);
-      if (m) { style = TAGS[m[1]]; lines[0] = lines[0].slice(m[0].length); if (!lines[0]) lines.shift(); }
-      const [title = '', ...rest] = lines;
-      return { style, title, lines: rest, items: rest.map(l => {
-        const cs = chars(l), at = cs.findIndex(k => k.ch === '：' || k.ch === ':'), body = cs.slice(at + 1);
-        return at > 0 && at < 15 && body.some(k => k.ch.trim()) ? { head: rich(cs.slice(0, at)), body: rich(body).trim() } : { head: '', body: l };
-      }) };
-    });
+// 一張字卡的文字：第一行是標題。空一行（按兩次 Enter）才是下一個重點，只按一次 Enter 是同一個重點裡換行
+function readCard(text) {
+  const all = text.replace(/\r/g, '').trim().split('\n').map(s => s.trim()), [title = '', ...rest] = all;
+  return { title, lines: rest.filter(Boolean), items: rest.join('\n').trim().split(/\n{2,}/).filter(Boolean).map(p => {
+    const [first, ...more] = p.split('\n'), cs = chars(first), at = cs.findIndex(k => k.ch === '：' || k.ch === ':'), body = cs.slice(at + 1);
+    return at > 0 && at < 15 && (body.some(k => k.ch.trim()) || more.length) ? { head: rich(cs.slice(0, at)), body: [rich(body).trim(), ...more].filter(Boolean).join('\n') } : { head: '', body: p };
+  }) };
+}
+const isList = style => style === 'panel' || style === 'wide';
+const eachLine = (style, text) => { const [t = '', ...l] = text.split('\n').map(s => s.trim()).filter(Boolean); return !l.length ? t : t + '\n' + l.join(isList(style) ? '\n\n' : '\n'); }; // 舊寫法：一行一個重點
+function parseCards(text, def) { // 一次貼上：[直] 這類標記開始新的一張。卡裡面沒有空行的話，就當一行一個重點
+  text = text.replace(/\r/g, ''); const TAG = /^\s*[\[［【](直|橫|大字|條|圖)[\]］】][ \t]*/;
+  if (!text.split('\n').some(l => TAG.test(l))) return text.split(/\n\s*\n/).filter(b => b.trim()).map(b => { const t = eachLine(def, b); return { style: def, text: t, ...readCard(t) }; });
+  const out = []; for (const l of text.split('\n')) { const m = TAG.exec(l); if (m) out.push({ style: TAGS[m[1]], raw: [l.slice(m[0].length)] }); else if (out.length) out.at(-1).raw.push(l); else if (l.trim()) out.push({ style: def, raw: [l] }); }
+  return out.map(({ style, raw }) => { let t = raw.map(s => s.trim()).join('\n').trim().replace(/\n{3,}/g, '\n\n'); t = isList(style) && /\n\n/.test(t) ? t.replace(/\n+/, '\n') : eachLine(style, t); return { style, text: t, ...readCard(t) }; });
 }
 
 // ── 文字 ──
@@ -66,6 +69,7 @@ function tokens(s) { // 照詞斷行，英數整串不拆，6 字內的重點也
 }
 const rowW = r => r.length ? r.at(-1).x + r.at(-1).w : 0;
 function wrap(c, s, w) {
+  if (s.includes('\n')) return s.split('\n').flatMap(l => wrap(c, l, w));
   const fill = max => {
     const rows = [[]]; let x = 0;
     for (const k of tokens(s)) {
@@ -82,7 +86,7 @@ function wrap(c, s, w) {
   for (let m = w * .55; m < w; m += w * .03) { const b = fill(m); if (b.length === a.length) return b; }
   return a;
 }
-const heavier = f => f.replace(/^\d+/, w => Math.max(700, +w === 600 ? 900 : +w));
+const heavier = f => f.replace(/^\d+/, w => +w >= 600 ? 900 : 700);
 function drawRun(c, q, x, y, size, color) { // 畫一段同樣式的字；c.font 要先設好
   if (q.mark) { c.fillStyle = '#ffdf4a'; c.fillRect(x - size * .06, y - size * .6, q.w + size * .12, size * 1.18); }
   const col = q.color ? colorOf(q.color) : q.mark ? '#171717' : color;
@@ -112,7 +116,7 @@ function shadowed(c, blur, fn, col = 'rgba(0,0,0,.8)') { c.save(); c.shadowColor
 function stack(k, w, h, m) {
   const c = k.c;
   for (let z = 1; ; z -= .04) {
-    const hs = m.hs * z, bs = m.bs * z, gap = m.gap * z;
+    const hs = m.hs * z * k.z2, bs = m.bs * z * k.z2, gap = m.gap * z;
     const list = k.card.items.map((it, i) => {
       const ic = k.icons[i] ? m.ic * z : 0, tw = w - (ic && !m.top ? ic + 26 * z : 0);
       c.font = m.bf(bs); const rows = wrap(c, it.body, tw), hh = it.head ? hs * 1.42 : 0, th = hh + rows.length * bs * m.lh;
@@ -158,6 +162,10 @@ function grid(k, x, y, w, h, g, m, s, between) {
 }
 const rows2 = k => [k.card.title, ...k.card.lines].filter(Boolean);
 const sub = k => k.card.lines.join('　');
+function two(k, s, f, size, max, track = 0, cap = 1560) { // 第二行：照「第二行大小」放大，回傳字級、寬度、比原本多出來的高度
+  if (!s) return { size, w: 0, e: 0 }; const n = widthOf(k.c, s, f(size)) + track * size * [...plain(s)].length, fit = size * Math.min(1, max / n), z = Math.max(Math.min(fit, fit * k.z2), Math.min(fit * k.z2, cap / n * size));
+  return { size: z, w: n / size * z, e: (z - fit) * 1.25 };
+}
 function veil(c, left, w, solid, a) { // 邊緣壓暗：文字底下全暗，再慢慢淡掉
   const e = left ? 0 : W, g = c.createLinearGradient(e, 0, left ? w : W - w, 0); g.addColorStop(0, `rgba(8,8,9,${a})`);
   for (let i = 0; i <= 8; i++) { const p = i / 8; g.addColorStop(solid + (1 - solid) * p, `rgba(8,8,9,${a * (1 - p * p * (3 - 2 * p))})`); }
@@ -184,12 +192,12 @@ const STYLES = {
         { fat: .035, hc: '#ffffff', bc: '#cdc8be', hot: '#ffffff', align: 'center' }, (x, y, h) => { c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x, y + h * .12, 2, h * .76); });
     },
     pop(k) { // 石雕牌匾
-      const c = k.c, r = rows2(k), y = r.length > 1 ? 210 : 270;
-      k.base(() => { c.drawImage(plaque(k), 960 - 765, y, 1530, 450); r.slice(0, 2).forEach((t, i) => i ? titleText(c, t, 960, y + 540, 104, 1500) : titleText(c, t, 960, y + 360, 176, 1120)); });
+      const c = k.c, r = rows2(k), b = two(k, r[1], F.round, 104, 1500), y = (r.length > 1 ? 210 : 270) - b.e / 2;
+      k.base(() => { c.drawImage(plaque(k), 960 - 765, y, 1530, 450); r.slice(0, 2).forEach((t, i) => i ? titleText(c, t, 960, y + 540 + b.e / 2, b.size, 1800) : titleText(c, t, 960, y + 360, 176, 1120)); });
     },
     bar(k) {
-      const c = k.c, y = H - 420, s = sub(k);
-      k.base(() => { c.drawImage(plaque(k), 40, y, 748, 220); titleText(c, k.card.title, 414, y + 176, 72, 540); if (s) put(c, s, 414, y + 262, F.sans, '#e9e5dc', { size: 36, max: 720, align: 'center', stroke: .2, strokeColor: '#0c0b0a' }); });
+      const c = k.c, s = sub(k), b = two(k, s, F.sans, 36, 720), y = H - 420 - b.e;
+      k.base(() => { c.drawImage(plaque(k), 40, y, 748, 220); titleText(c, k.card.title, 414, y + 176, 72, 540); if (s) put(c, s, Math.max(414, b.w / 2 + 60), y + 262 + b.e / 2, F.sans, '#e9e5dc', { size: b.size, align: 'center', stroke: .2, strokeColor: '#0c0b0a' }); });
     },
   },
 
@@ -210,13 +218,13 @@ const STYLES = {
       if (n && n < 4) { const g = 80, cw = (W - 320 - g * (n - 1)) / n; k.base(() => { c.fillStyle = 'rgba(255,255,255,.45)'; for (let i = 0; i < n; i++) c.fillRect(160 + i * (cw + g), 410 + d, cw, 1); }); }
     },
     pop(k) {
-      const c = k.c, r = rows2(k); let y = H - 250 - (r.length - 1) * 100; // 底下留給字幕
+      const c = k.c, r = rows2(k), b = r.map(t => two(k, t, z => F.sans(z, 400), 60, 1680)), e = Math.max(...b.map(q => q.e)); let y = H - 250 - (r.length - 1) * (100 + e); // 底下留給字幕
       k.base(() => { const g = c.createLinearGradient(0, H, 0, 300); g.addColorStop(0, 'rgba(8,8,9,.88)'); g.addColorStop(.45, 'rgba(8,8,9,.66)'); g.addColorStop(1, 'rgba(8,8,9,0)'); c.fillStyle = g; c.fillRect(0, 300, W, H - 300);
-        r.forEach((t, i) => { put(c, t, 120, i ? y + 30 : y - 40, s => F.sans(s, i ? 400 : 900), i ? '#d0d2d4' : '#fff', { size: i ? 60 : 168, max: 1680 }); y += 80; }); });
+        r.forEach((t, i) => { put(c, t, 120, i ? y + 30 + e / 2 : y - 40, s => F.sans(s, i ? 400 : 900), i ? '#d0d2d4' : '#fff', { size: i ? b[i].size : 168, max: 1680 }); y += i ? 80 + e : 80; }); });
     },
     bar(k) {
-      const c = k.c, s = sub(k), y = H - 230;
-      k.base(() => { c.save(); c.translate(0, y + 20); c.scale(1, .3); const g = c.createRadialGradient(260, 0, 0, 260, 0, 900); g.addColorStop(0, 'rgba(8,8,9,.8)'); g.addColorStop(.5, 'rgba(8,8,9,.5)'); g.addColorStop(1, 'rgba(8,8,9,0)'); c.fillStyle = g; c.fillRect(0, -900, 1200, 1800); c.restore(); shadowed(c, 18, () => { c.fillStyle = '#fff'; c.fillRect(110, y - 36, 3, s ? 118 : 72); put(c, k.card.title, 140, y, F.sans, '#fff', { size: 58, max: 1400 }); if (s) put(c, s, 140, y + 60, z => F.sans(z, 400), '#e2e3e4', { size: 36, max: 1400 }); }); });
+      const c = k.c, s = sub(k), b = two(k, s, z => F.sans(z, 400), 36, 1400), y = H - 230 - b.e;
+      k.base(() => { c.save(); c.translate(0, y + 20); c.scale(1, .3); const g = c.createRadialGradient(260, 0, 0, 260, 0, 900); g.addColorStop(0, 'rgba(8,8,9,.8)'); g.addColorStop(.5, 'rgba(8,8,9,.5)'); g.addColorStop(1, 'rgba(8,8,9,0)'); c.fillStyle = g; c.fillRect(0, -900, 1200, 1800); c.restore(); shadowed(c, 18, () => { c.fillStyle = '#fff'; c.fillRect(110, y - 36, 3, s ? 118 + b.e : 72); put(c, k.card.title, 140, y, F.sans, '#fff', { size: 58, max: 1400 }); if (s) put(c, s, 140, y + 60 + b.e / 2, z => F.sans(z, 400), '#e2e3e4', { size: b.size }); }); });
     },
   },
 
@@ -239,15 +247,15 @@ const STYLES = {
       L.list.forEach((b, i) => { const r = i / cols | 0, y = 350 + (640 - bh * rs - g * (rs - 1)) / 2 + r * (bh + g); k.item(i, () => paper(c, 130 + (i % cols) * (cw + g), y, cw, bh, '#f3f0e8', [-.8, .6, -.4, .7][i % 4], i + 21, () => block(k, b, 45, (bh - b.h) / 2, m, { hc: '#171717', bc: '#3b3a38', hot: '#171717', mark: '#ffdf4a' }))); });
     },
     pop(k) {
-      const c = k.c, r = rows2(k); let y = 540 - (r.length > 1 ? 210 : 125);
+      const c = k.c, r = rows2(k), b = two(k, r[1], F.round, 100, 1450); let y = 540 - (r.length > 1 ? 210 : 125) - b.e / 2;
       k.base(() => r.forEach((t, i) => {
-        const s = i ? 100 : 180, z = Math.min(1, 1450 / widthOf(c, t, F.round(s))), w = widthOf(c, t, F.round(s * z)) + s * .7, h = s * 1.36, x = 960 - w / 2 + (i ? 90 : 0);
+        const s = i ? b.size : 180, z = Math.min(1, (i ? 1700 : 1450) / widthOf(c, t, F.round(s))), w = widthOf(c, t, F.round(s * z)) + (i ? 70 : 126), h = i ? 136 + b.e : 245, x = 960 - w / 2 + (i ? 90 : 0);
         paper(c, x, y, w, h, i ? '#1b1b1b' : '#ffdf4a', i ? .8 : -2, i + 7, () => put(c, t, w / 2, h * .52, F.round, i ? '#fff' : '#171717', { size: s * z, align: 'center', stroke: i ? 0 : .025, strokeColor: '#171717' })); y += h - 8;
       }));
     },
     bar(k) {
-      const c = k.c, t = k.card.title, s = sub(k), w = widthOf(c, t, F.round(58)) + 80, y = H - 290;
-      k.base(() => { if (s) paper(c, 120, y + 84, widthOf(c, s, F.round(36)) + 64, 66, '#1b1b1b', .4, 9, () => put(c, s, 32, 34, F.round, '#fff', { size: 36 })); paper(c, 90, y, w, 94, '#f3f0e8', -1, 4, () => put(c, t, 40, 49, F.round, '#171717', { size: 58 })); });
+      const c = k.c, t = k.card.title, s = sub(k), w = widthOf(c, t, F.round(58)) + 80, b = two(k, s, F.round, 36, 1500), d = w * .0088 + 8, y = H - 290 - b.e - d;
+      k.base(() => { if (s) paper(c, 120, y + 84 + d, b.w + 64, 66 + b.e, '#1b1b1b', .4, 9, () => put(c, s, 32, 34 + b.e / 2, F.round, '#fff', { size: b.size })); paper(c, 90, y, w, 94, '#f3f0e8', -1, 4, () => put(c, t, 40, 49, F.round, '#171717', { size: 58 })); });
     },
   },
 
@@ -265,15 +273,15 @@ const STYLES = {
       column(k, w + 100, 110, W - w - 210, H - 220, { hf: F.sans, hs: 68, bf: s => F.sans(s, 400), hotf: F.sans, bs: 46, lh: 1.45, gap: 84, ic: 170 }, { hc: '#ffffff', bc: '#a9b0b0', hot: '#3fc9bd' }, y => { c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(w + 100, y, W - w - 210, 2); }, .5);
     },
     pop(k) {
-      const c = k.c, r = rows2(k); let y = 540 - (r.length > 1 ? 200 : 125);
+      const c = k.c, r = rows2(k), b = two(k, r[1], z => F.sans(z, 900), 92, 1500); let y = 540 - (r.length > 1 ? 200 : 125) - b.e / 2;
       k.base(() => r.forEach((t, i) => {
-        const s = i ? 92 : 176, f = z => F.sans(z, 900), z = Math.min(1, 1500 / widthOf(c, t, f(s))), w = widthOf(c, t, f(s * z)) + s * .5, h = s * 1.32;
+        const s = i ? b.size : 176, f = z => F.sans(z, 900), z = Math.min(1, (i ? 1700 : 1500) / widthOf(c, t, f(s))), w = widthOf(c, t, f(s * z)) + (i ? 46 : 88), h = i ? 121 + b.e : 232;
         c.fillStyle = i ? '#121415' : TEAL; c.fillRect(960 - w / 2, y, w, h); put(c, t, 960, y + h * .51, f, i ? '#fff' : '#0c1211', { size: s * z, align: 'center' }); y += h;
       }));
     },
     bar(k) {
-      const c = k.c, t = k.card.title, s = sub(k), f = z => F.sans(z, 900), w = widthOf(c, t, f(54)) + 72, y = H - 270;
-      k.base(() => { c.fillStyle = TEAL; c.fillRect(90, y, w, 86); put(c, t, 126, y + 44, f, '#0c1211', { size: 54 }); if (s) { const q = z => F.sans(z, 400); c.fillStyle = '#121415'; c.fillRect(90, y + 86, widthOf(c, s, q(34)) + 72, 62); put(c, s, 126, y + 118, q, '#fff', { size: 34 }); } });
+      const c = k.c, t = k.card.title, s = sub(k), f = z => F.sans(z, 900), w = widthOf(c, t, f(54)) + 72, b = two(k, s, z => F.sans(z, 400), 34, 1500), y = H - 270 - b.e;
+      k.base(() => { c.fillStyle = TEAL; c.fillRect(90, y, w, 86); put(c, t, 126, y + 44, f, '#0c1211', { size: 54 }); if (s) { const q = z => F.sans(z, 400); c.fillStyle = '#121415'; c.fillRect(90, y + 86, b.w + 72, 62 + b.e); put(c, s, 126, y + 118 + b.e / 2, q, '#fff', { size: b.size }); } });
     },
   },
 };
@@ -316,7 +324,7 @@ async function drawCard(cv, card, opt) {
   if (own) for (const n of ['sans', 'serif', 'round', 'pixel']) F[n] = s => `900 ${s}px "${opt.popFont}", "Noto Sans TC", sans-serif`;
   const gate = (hit, fn) => { if (part === null || hit) { c.save(); fn(); c.restore(); } };
   try {
-    if (card.style !== 'image') (STYLES[card.look || opt.look] || STYLES.doc)[card.style]({ c, card, bg: opt.bg, head: opt.head, icons: opt.icons || [], left: opt.side === 'left',
+    if (card.style !== 'image') (STYLES[card.look || opt.look] || STYLES.doc)[card.style]({ c, card, z2: card.z2 || 1, va: card.va || 0, vs: card.vs || 0, bg: opt.bg, head: opt.head, icons: opt.icons || [], left: opt.side === 'left',
       base: fn => gate(part === 'bg', fn), item: (i, fn) => gate(part === i, fn) });
     if (part === null) for (const m of opt.images || []) c.drawImage(m.img, m.x, m.y, m.w, m.w * m.img.height / m.img.width);
   } finally { hotLog = null; if (own) Object.assign(F, keep); }

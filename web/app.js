@@ -27,17 +27,18 @@ async function shrink(file, w, h, cover) { // 縮到需要的大小再存進專�
 }
 
 // ── 字卡資料：每張 { id, style, look, text, icons, images } ──
-const newCard = (style, text, o = {}) => ({ id: ++seq, style, look: '', moveIn: '', moveOut: '', sndIn: '', sndItem: '', sndOut: '', text, icons: [], images: [], ...o });
-const clean = t => t.replace(/\n\s*\n+/g, '\n').trim();
-const parsed = k => ({ ...(parseCards(`[${TAG_OF[k.style]}] ${clean(k.text) || (k.style === 'image' ? '圖片' : ' ')}`, k.style)[0] || { title: '', lines: [], items: [] }), style: k.style, look: k.look });
+const newCard = (style, text, o = {}) => ({ id: ++seq, style, look: '', moveIn: '', moveOut: '', sndIn: '', sndItem: '', sndOut: '', z2: 1, va: 0, vs: 0, side: '', text, icons: [], images: [], ...o });
+const clean = t => t.replace(/\n[ \t　]*\n\s*/g, '\n\n').trim(); // 空好幾行也只算一次
+const parsed = k => ({ ...readCard(clean(k.text) || (k.style === 'image' ? '圖片' : ' ')), style: k.style, look: k.look, z2: k.z2, va: k.va, vs: k.vs });
 const titleOf = k => plain(clean(k.text).split('\n')[0] || '') || NAMES[k.style];
-const toText = () => cards.map(k => `[${TAG_OF[k.style]}] ${clean(k.text)}`).join('\n\n');
-const fromText = t => parseCards(t, 'panel').map(p => newCard(p.style, [p.title, ...p.lines].join('\n')));
+const toText = () => cards.map(k => { const [t, ...l] = clean(k.text).split('\n'); return `[${TAG_OF[k.style]}] ${t}` + (l.length ? (isList(k.style) ? '\n\n' : '\n') + l.join('\n').trim() : ''); }).join('\n\n');
+const fromText = t => parseCards(t, 'panel').map(p => newCard(p.style, p.text));
+const REV = 2, upText = (style, text) => isList(style) ? eachLine(style, text) : text; // v0.5 以前一行就是一個重點，補上空行
 const canIcon = k => k.style === 'panel' || k.style === 'wide';
 
 async function options(k) {
   const src = customBg || BG; if (src !== bgUrl) { bgImg = await loadImg(src); bgUrl = src; } headImg = headImg || await loadImg(HEAD);
-  return { bg: bgImg, head: headImg, look: $('look').value, popFont: $('popfont').value.trim().replace(/["\\]/g, ''), side: $('side').value, sweep: $('sweep').checked, flicker: $('flicker').checked, hold: $('hold').value, pulse: $('pulse').checked,
+  return { bg: bgImg, head: headImg, look: $('look').value, popFont: $('popfont').value.trim().replace(/["\\]/g, ''), side: k.side || $('side').value, sweep: $('sweep').checked, flicker: $('flicker').checked, hold: $('hold').value, pulse: $('pulse').checked,
     dur: Math.max(2, Math.min(20, +$('dur').value || 5)), moveIn: k.moveIn || $('moveIn').value, moveOut: k.moveOut || $('moveOut').value, speed: +$('speed').value, blur: +$('blur').value,
     icons: canIcon(k) ? await Promise.all(k.icons.map(img)) : [], images: await Promise.all(k.images.map(async m => ({ ...m, img: await img(m.src) }))) };
 }
@@ -54,7 +55,7 @@ function figure(k) {
   on('.fv', async () => {
     const c = card(), same = fav.cards.findIndex(x => x.text === c.text && x.style === c.style && x.look === (c.look || $('look').value));
     if (same >= 0) { fav.cards.splice(same, 1); tell('已從「我的字卡」移除。'); }
-    else { fav.cards.unshift({ style: c.style, text: c.text, look: c.look || $('look').value, moveIn: c.moveIn || $('moveIn').value, moveOut: c.moveOut || $('moveOut').value, sndIn: c.sndIn, sndItem: c.sndItem, sndOut: c.sndOut, icons: c.icons, images: c.images.map(m => ({ ...m })) }); tell('已收藏「' + titleOf(c) + '」，在右下角「我的字卡」就能拿來用。'); }
+    else { fav.cards.unshift({ style: c.style, text: c.text, look: c.look || $('look').value, moveIn: c.moveIn || $('moveIn').value, moveOut: c.moveOut || $('moveOut').value, sndIn: c.sndIn, sndItem: c.sndItem, sndOut: c.sndOut, z2: c.z2, va: c.va, vs: c.vs, side: c.side, icons: c.icons, images: c.images.map(m => ({ ...m })) }); tell('已收藏「' + titleOf(c) + '」，在右下角「我的字卡」就能拿來用。'); }
     favMarks(); await saveFav();
   });
   on('.zm', () => { const b = f.classList.toggle('big'); f.querySelector('.zm').textContent = b ? '縮小' : '放大'; f.scrollIntoView({ block: 'nearest' }); });
@@ -115,7 +116,7 @@ const addImages = guard(async (k, files, at) => {
   const list = [...files].filter(f => f.type.startsWith('image/')); if (!list.length) throw new Error('這個檔案讀不到圖片，換 PNG 或 JPG 試試。');
   for (const f of list) {
     const src = await shrink(f, 1600, 1600), im = await img(src), w = Math.min(760, Math.max(260, im.width), 760 * im.width / im.height), h = w * im.height / im.width;
-    const [cx, cy] = at || [k.style === 'panel' ? ($('side').value === 'left' ? 1300 : 620) : 960, 540];
+    const [cx, cy] = at || [k.style === 'panel' ? ((k.side || $('side').value) === 'left' ? 1300 : 620) : 960, 540];
     selIm = { src, x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w: Math.round(w), at: 0 }; k.images.push(selIm);
   }
   overlay(k); queueSave(); tell('圖片放好了。直接拖曳移動，拉右下角改大小，方向鍵微調。');
@@ -128,12 +129,37 @@ $('pick').onchange = guard(async e => {
 document.addEventListener('paste', e => { const l = [...e.clipboardData.files].filter(f => f.type.startsWith('image/')); if (l.length && cards[sel]) { e.preventDefault(); addImages(cards[sel], l); } });
 
 // ── 左邊只編輯選到的那張 ──
-const TIPS = { panel: '第一行是標題，下面一行一個重點，寫成「重點：說明」。', wide: '第一行是標題，下面一行一個重點，寫成「重點：說明」。', pop: '第一行是大字，第二行可以不寫。', bar: '第一行是標題，第二行可以不寫。', image: '這張只會出現圖片，文字只用來當檔名。按預覽下面的「放圖片」。' };
+const TIPS = { panel: '第一行是標題。重點寫成「重點：說明」。按一次 Enter 是換行，按兩次（空一行）才是下一個重點。', wide: '第一行是標題。重點寫成「重點：說明」。按一次 Enter 是換行，按兩次（空一行）才是下一個重點。', pop: '第一行是大字，第二行可以不寫。', bar: '第一行是標題，第二行可以不寫。', image: '這張只會出現圖片，文字只用來當檔名。按預覽下面的「放圖片」。' };
 function select(i, force) {
   i = Math.max(0, Math.min(cards.length - 1, i)); if (i === sel && !force) return; if (selIm && !cards[i]?.images.includes(selIm)) { const old = cards.find(k => k.images.includes(selIm)); selIm = null; if (old) overlay(old); }
-  sel = i; const k = cards[i]; ['kind', 'cardLook', 'cardIn', 'cardOut', 'text', 'mvUp', 'mvDown', 'dup', 'del'].forEach(x => $(x).disabled = !k); mark();
-  $('edTitle').textContent = k ? `編輯第 ${i + 1} 張` : '還沒有字卡'; $('text').value = k ? k.text : ''; if (k) { $('kind').value = k.style; $('cardLook').value = k.look; $('cardIn').value = k.moveIn; $('cardOut').value = k.moveOut; } $('tip').textContent = k ? TIPS[k.style] : '按右下角新增一張。'; paint(); showSnd();
+  sel = i; const k = cards[i]; ['kind', 'cardLook', 'cardIn', 'cardOut', 'z2', 'z2All', 'markOne', 'text', 'mvUp', 'mvDown', 'dup', 'del'].forEach(x => $(x).disabled = !k); mark();
+  $('edTitle').textContent = k ? `編輯第 ${i + 1} 張` : '還沒有字卡'; $('text').value = k ? k.text : ''; if (k) { $('kind').value = k.style; $('cardLook').value = k.look; $('cardIn').value = k.moveIn; $('cardOut').value = k.moveOut; } $('tip').textContent = k ? TIPS[k.style] : '按右下角新增一張。'; paint(); showSnd(); showZ2();
 }
+const marking = one => () => { // 一鍵畫重點，可以復原
+  const l = (one ? [cards[sel]] : cards).filter(k => k && k.style !== 'image'), old = l.map(k => k.text); let n = 0; l.forEach(k => { const t = autoMark(k.style, clean(k.text)); if (t !== clean(k.text)) { k.text = t; n++; } });
+  if (!n) return tell(one ? '這張沒有找到要畫的重點，或每一行都已經有樣式了。' : '沒有找到要畫的重點，或都已經有樣式了。'); select(sel, true); changed(); tell(one ? '重點畫好了。' : `畫好 ${n} 張。`);
+  const b = document.createElement('button'); b.textContent = '復原'; b.className = 'link'; b.onclick = () => { l.forEach((k, i) => k.text = old[i]); select(sel, true); changed(); tell(''); }; $('msg').append(' ', b);
+};
+$('markOne').onclick = marking(true); $('markAll').onclick = marking(false);
+const inkCards = () => cards.filter(k => (k.look || $('look').value) === 'ink' && k.style !== 'image'), shake = k => { let n; do n = 1 + Math.floor(Math.random() * 99); while (n === k.vs); k.vs = n; };
+INK_VARS.forEach((n, i) => $('va').add(new Option(n, i)));
+$('va').onchange = () => { cards[sel].va = +$('va').value; changed(); }; $('cardSide').onchange = () => { cards[sel].side = $('cardSide').value; changed(); };
+$('vsNext').onclick = () => { shake(cards[sel]); changed(); };
+async function showVars() { // 每個版本三種花瓣擺法
+  const k = cards[sel], me = ++pickRun, o = await options(k), g = $('varGrid'), v = newCanvas(W, H); g.replaceChildren(); if (!$('vars').open) $('vars').showModal();
+  for (const [i, n] of INK_VARS.entries()) { const h = document.createElement('h3'); h.textContent = n; g.append(h);
+    for (const vs of [...new Set([k.va === i ? k.vs : 0, 0, 1 + Math.floor(Math.random() * 49), 50 + Math.floor(Math.random() * 49)])].slice(0, 3)) {
+      const q = tile(g, null, '', vs ? '花瓣擺法 ' + vs : '原本的擺法', k.va === i && k.vs === vs); q.b.onclick = () => { const l = document.querySelector('[name=varTo]:checked').value === 'all' ? inkCards() : [k]; l.forEach(x => { x.va = i; x.vs = vs; }); $('vars').close(); showZ2(); changed(); };
+      await drawCard(v, { ...parsed(k), look: 'ink', va: i, vs }, { ...o, images: [] }); if (me !== pickRun) return; q.x.drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
+    } }
+}
+$('varOpen').onclick = guard(showVars); $('varClose').onclick = () => $('vars').close(); $('vars').onclose = () => pickRun++;
+$('varMix').onclick = () => { inkCards().forEach((k, i) => { k.va = i % INK_VARS.length; shake(k); }); $('vars').close(); showZ2(); changed(); tell('油墨遠征的字卡已經輪流分配不同版本。'); };
+$('varShake').onclick = () => { inkCards().forEach(shake); $('vars').close(); changed(); };
+function showZ2() { const k = cards[sel]; $('sideBox').hidden = k?.style !== 'panel'; $('varBox').hidden = !inkCards().includes(k); if (k) { $('va').value = k.va; $('cardSide').value = k.side; } $('z2Box').hidden = !k || k.style === 'image'; if (!k) return; $('z2Name').textContent = isList(k.style) ? '重點文字大小' : '第二行大小'; $('z2').value = Math.round(k.z2 * 100); $('z2Num').textContent = $('z2').value + '%'; }
+$('z2').oninput = () => { if (cards[sel]) { cards[sel].z2 = +$('z2').value / 100; showZ2(); changed(); } };
+$('z2Reset').onclick = () => { if (cards[sel]) { cards[sel].z2 = 1; showZ2(); changed(); } };
+$('z2All').onclick = () => { const k = cards[sel]; if (!k) return; const l = cards.filter(x => x.style === k.style); l.forEach(x => x.z2 = k.z2); changed(); tell(`${l.length} 張「${NAMES[k.style]}」都改成 ${Math.round(k.z2 * 100)}%。`); };
 function paint() { // 文字框後面那層：把樣式直接畫出來，標記符號變淡
   const h = $('hl'), t = $('text').value; h.replaceChildren(); let at = 0; const dimmed = s => { if (s) { const i = document.createElement('i'); i.textContent = s; h.append(i); } };
   t.split('\n').forEach((ln, n) => {
@@ -174,8 +200,8 @@ function fillPickers() { // 最愛排最前面，收藏變動時重排
 }
 fill('kind', NAMES); fillPickers();
 $('cardIn').onchange = e => { cards[sel].moveIn = e.target.value; queueSave(); }; $('cardOut').onchange = e => { cards[sel].moveOut = e.target.value; queueSave(); };
-$('kind').onchange = e => { cards[sel].style = e.target.value; select(sel, true); changed(); }; $('cardLook').onchange = e => { cards[sel].look = e.target.value; changed(); };
-const SAMPLE = { panel: '標題\n重點：說明\n重點：說明', wide: '標題\n重點一：說明\n重點二：說明\n重點三：說明', pop: '大字第一行\n第二行', bar: '段落標題\n補充一句', image: '圖片' };
+$('kind').onchange = e => { cards[sel].text = isList(e.target.value) && !isList(cards[sel].style) ? eachLine(e.target.value, cards[sel].text) : isList(e.target.value) ? cards[sel].text : eachLine(e.target.value, cards[sel].text); cards[sel].style = e.target.value; select(sel, true); changed(); }; $('cardLook').onchange = e => { cards[sel].look = e.target.value; showZ2(); changed(); }; $('look').addEventListener('input', () => showZ2());
+const SAMPLE = { panel: '標題\n重點：說明\n\n重點：說明', wide: '標題\n重點一：說明\n\n重點二：說明\n\n重點三：說明', pop: '大字第一行\n第二行', bar: '段落標題\n補充一句', image: '圖片' };
 $('add').append('新增：'); for (const s of Object.keys(NAMES)) { const b = document.createElement('button'); b.textContent = '＋' + NAMES[s]; b.onclick = guard(async () => { cards.splice(sel + 1, 0, newCard(s, SAMPLE[s])); select(Math.min(sel + 1, cards.length - 1), true); await render(); queueSave(); figOf(cards[sel]).scrollIntoView({ block: 'nearest' }); $('text').focus(); $('text').select(); }); $('add').append(b); }
 // ── 挑選畫面：風格、轉場、我的字卡 ──
 let pickRun = 0;
@@ -191,7 +217,7 @@ async function showLooks() {
   const list = favFirst(ORDER, 'looks', $('gal').querySelector('.favOnly').checked); if (!list.length) return emptyNote(g, '還沒有收藏。取消勾選，再點喜歡的風格右上角的愛心。');
   for (const n of list) {
     const q = tile(g, 'looks', n, LOOKS[n], (k.look || $('look').value) === n);
-    q.b.onclick = () => { if (document.querySelector('[name=galTo]:checked').value === 'one' && cards[sel]) cards[sel].look = n; else { $('look').value = n; cards.forEach(z => z.look = ''); } if (cards[sel]) $('cardLook').value = cards[sel].look; $('gal').close(); changed(); };
+    q.b.onclick = () => { if (document.querySelector('[name=galTo]:checked').value === 'one' && cards[sel]) cards[sel].look = n; else { $('look').value = n; cards.forEach(z => z.look = ''); } if (cards[sel]) $('cardLook').value = cards[sel].look; $('gal').close(); showZ2(); changed(); };
     await drawCard(v, c, { ...o, look: n, images: [] }); if (me !== pickRun) return; q.x.drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
   }
 }
@@ -215,7 +241,7 @@ async function showFavs() {
   const g = $('favGrid'), me = ++pickRun, v = newCanvas(W, H); g.replaceChildren(); if (!$('favs').open) $('favs').showModal(); if (!fav.cards.length) return emptyNote(g, '還沒有收藏的字卡。在預覽下面按「收藏」就會出現在這裡。');
   for (const f of [...fav.cards]) {
     const k = newCard(f.style, f.text, { ...f }), q = tile(g, null, '', titleOf(k), false), x = document.createElement('button'); x.className = 'heart'; x.textContent = '✕'; x.ariaLabel = '從我的字卡移除'; x.onclick = guard(async () => { fav.cards = fav.cards.filter(z => z !== f); q.d.remove(); favMarks(); await saveFav(); }); q.d.append(x);
-    q.b.onclick = guard(async () => { cards.splice(sel + 1, 0, newCard(f.style, f.text, { look: f.look, moveIn: f.moveIn, moveOut: f.moveOut, sndIn: f.sndIn || '', sndItem: f.sndItem || '', sndOut: f.sndOut || '', icons: [...f.icons], images: f.images.map(m => ({ ...m })) })); select(Math.min(sel + 1, cards.length - 1), true); $('favs').close(); await render(); queueSave(); figOf(cards[sel]).scrollIntoView({ block: 'nearest' }); });
+    q.b.onclick = guard(async () => { cards.splice(sel + 1, 0, newCard(f.style, f.text, { look: f.look, moveIn: f.moveIn, moveOut: f.moveOut, sndIn: f.sndIn || '', sndItem: f.sndItem || '', sndOut: f.sndOut || '', z2: f.z2 || 1, va: f.va || 0, vs: f.vs || 0, side: f.side || '', icons: [...f.icons], images: f.images.map(m => ({ ...m })) })); select(Math.min(sel + 1, cards.length - 1), true); $('favs').close(); await render(); queueSave(); figOf(cards[sel]).scrollIntoView({ block: 'nearest' }); });
     await drawCard(v, parsed(k), await options(k)); if (me !== pickRun) return; q.x.drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
   }
 }
@@ -306,7 +332,7 @@ const showFmt = () => { $('fmtTip').textContent = FMT[$('format').value]; }; $('
 const fname = k => String(cards.indexOf(k) + 1).padStart(2, '0') + '_' + titleOf(k);
 async function stamp(k, kind) { // 會影響成品的東西全部算進去，有一點不同就要重做
   const o = await options(k), { bg, head, icons, images, ...rest } = o, fmt = kind === 'png' ? 'png' : $('format').value;
-  const s = JSON.stringify([$('ver').textContent, project(), $('out').value, fname(k), fmt, k.style, k.look, clean(k.text), k.icons, k.images, rest, customBg, kind === 'png' ? 0 : [$('fps').value, $('sfx').checked ? [$('gain').value, ...Object.keys(SIDES).map(q => pickOf(k, q))] : 0, fmt === 'view' ? viewBg : 0]]);
+  const s = JSON.stringify([$('ver').textContent, project(), $('out').value, fname(k), fmt, k.style, k.look, k.z2, k.va, k.vs, clean(k.text), k.icons, k.images, rest, customBg, kind === 'png' ? 0 : [$('fps').value, $('sfx').checked ? [$('gain').value, ...Object.keys(SIDES).map(q => pickOf(k, q))] : 0, fmt === 'view' ? viewBg : 0]]);
   return [fmt + '|' + fname(k), [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('')];
 }
 async function batch(list, kind, all) {
@@ -356,7 +382,7 @@ function setView(src) { viewBg = src; const t = $('viewCss') || document.head.ap
 
 // ── 專案 ──
 async function save() {
-  const d = { cards, customBg, viewBg, sweep: $('sweep').checked, flicker: $('flicker').checked, pulse: $('pulse').checked, made, sfxOn: $('sfx').checked, slots }; FIELDS.forEach(f => d[f] = $(f).value);
+  const d = { rev: REV, cards, customBg, viewBg, sweep: $('sweep').checked, flicker: $('flicker').checked, pulse: $('pulse').checked, made, sfxOn: $('sfx').checked, slots }; FIELDS.forEach(f => d[f] = $(f).value);
   const r = await api('project-save', { name: project() }, JSON.stringify(d));
   if (![...$('open').options].some(o => o.value === r.name)) $('open').add(new Option(r.name, r.name), 1);
   await api('settings', {}, JSON.stringify({ last: r.name }));
@@ -366,7 +392,7 @@ async function openProject(name) {
   FIELDS.forEach(f => { if (d[f] != null) $(f).value = d[f]; if (!$(f).value && $(f).options) $(f).selectedIndex = 0; }); $('sweep').checked = !!d.sweep; $('flicker').checked = !!d.flicker; $('hold').value = d.hold || 'still'; $('pulse').checked = !!d.pulse; made = d.made || {}; slots = { in: '', item: '', out: '', ...d.slots }; $('sfx').checked = !!d.sfxOn; if (d.gain == null) $('gain').value = 100;
   for (const q of ['in', 'out']) if (d.snd?.[q]) try { slots[q] = 'my:' + await uploadSound(d.snd[q].name, await bytesOf(d.snd[q].data)); } catch {} // v0.4 存在專案裡的音檔搬到「我的音效」
   setView(d.viewBg || ''); customBg = d.cards ? d.customBg || '' : '';
-  if (d.cards) cards = d.cards.map(k => newCard(k.style, k.text, { look: k.look || '', moveIn: k.moveIn || '', moveOut: k.moveOut || '', sndIn: k.sndIn || '', sndItem: k.sndItem || '', sndOut: k.sndOut || '', icons: k.icons || [], images: k.images || [] }));
+  if (d.cards) cards = d.cards.map(k => newCard(k.style, d.rev >= REV ? k.text : upText(k.style, k.text), { z2: k.z2 || 1, va: k.va || 0, vs: k.vs || 0, side: k.side || '', look: k.look || '', moveIn: k.moveIn || '', moveOut: k.moveOut || '', sndIn: k.sndIn || '', sndItem: k.sndItem || '', sndOut: k.sndOut || '', icons: k.icons || [], images: k.images || [] }));
   else { cards = fromText(d.text || ''); for (const k of cards) k.icons = d.icons?.[clean(k.text).split('\n')[0]] || []; } // v0.1 的舊專案
   $('project').value = name; selIm = null; showFmt(); select(0, true); await render();
 }
@@ -437,7 +463,7 @@ const FIRST = `[直] 裝備選擇
 guard(async () => {
   new EventSource('/alive'); showFmt();
   const s = await api('state'); $('ver').textContent = 'v' + s.version; $('out').value = s.out;
-  fav = { ...fav, ...await api('fav-load') }; fillPickers();
+  fav = { ...fav, ...await api('fav-load') }; if (!(fav.rev >= REV)) { fav.cards = fav.cards.map(x => ({ ...x, text: upText(x.style, x.text) })); fav.rev = REV; if (fav.cards.length) await saveFav(); } fillPickers();
   s.projects.forEach(n => $('open').add(new Option(n, n)));
   if (s.settings.last && s.projects.includes(s.settings.last)) await openProject(s.settings.last); else { cards = fromText(FIRST); select(0, true); await render(); tell('這是範例，點右邊的字卡就能改。'); }
   loaded = true; if (!s.ffmpeg) tell('找不到 ffmpeg，目前只能存 PNG。重新雙擊「一鍵安裝並啟動.bat」就會安裝。', true);

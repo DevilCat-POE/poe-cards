@@ -32,7 +32,7 @@ function deco(c, x, y, w, h, title, z = 1) {
 }
 function gem(c, x, y, r, fill, stroke, lw) { shape(c, [[x, y - r], [x + r, y], [x, y + r], [x - r, y]], fill, stroke, lw); }
 function decoRule(c, x, y, w) { c.fillStyle = BRASS_D; c.fillRect(x - w / 2, y - 1, w / 2 - 16, 2); c.fillRect(x + 16, y - 1, w / 2 - 16, 2); gem(c, x, y, 6, BRASS); }
-const itemText = { hc: '#a89c88', bc: '#9494f7', hot: '#f6f1e6', align: 'center' };
+const itemText = { hc: '#c4b79f', bc: '#a9a9ff', hot: '#f6f1e6', align: 'center' };
 STYLES.item = {
   panel(k) {
     const c = k.c, w = 660, x = k.left ? 60 : W - w - 60, m = { hf: F.serif, hs: 34, bf: F.serif, bs: 36, lh: 1.45, gap: 48, ic: 100, top: true };
@@ -45,18 +45,18 @@ STYLES.item = {
     grid(k, 200, 350, W - 400, 520, 100, { hf: F.serif, hs: 50, bf: F.serif, bs: 50, lh: 1.5, gap: 0, ic: 180 }, itemText, (x, y, h) => { c.fillStyle = BRASS_D; c.fillRect(x - 1, y + h * .15, 2, h * .28); c.fillRect(x - 1, y + h * .57, 2, h * .28); gem(c, x, y + h / 2, 9, BRASS); });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1300 / widthOf(c, t, F.serif(150))), w = widthOf(c, t, F.serif(150 * z)) * 1.06 + 260, h = 250, x = 960 - w / 2, y = r[1] ? 340 : 410;
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1300 / widthOf(c, t, F.serif(150))), w = widthOf(c, t, F.serif(150 * z)) * 1.06 + 260, h = 250, x = 960 - w / 2, b = two(k, r[1], F.serif, 78, 1500), y = r[1] ? 340 - b.e / 2 : 410;
     k.base(() => {
       shape(c, [[x - 40, y + h / 2], [x + 34, y], [x + w - 34, y], [x + w + 40, y + h / 2], [x + w - 34, y + h], [x + 34, y + h]], '#1d120d', BRASS, 6);
       shape(c, [[x - 18, y + h / 2], [x + 44, y + 16], [x + w - 44, y + 16], [x + w + 18, y + h / 2], [x + w - 44, y + h - 16], [x + 44, y + h - 16]], null, BRASS_D, 2);
       for (const s of [-1, 1]) { const ex = 960 + s * (w / 2 - 34); gem(c, ex, y + h / 2, 17, BRASS); for (let i = 1; i < 4; i++) { c.fillStyle = BRASS; c.fillRect(960 - 60 * i, y - 10 - i * 9, 120 * i, 3); c.fillRect(960 - 60 * i, y + h + 7 + i * 9, 120 * i, 3); } }
       put(c, t, 960, y + h / 2 + 4, F.serif, '#f3d9b8', { size: 150 * z, align: 'center', track: .06 });
-      if (r[1]) put(c, r[1], 960, y + h + 112, F.serif, '#f6f1e6', { size: 78, max: 1500, align: 'center', stroke: .2, strokeColor: '#0d0e0d' });
+      if (r[1]) put(c, r[1], 960, y + h + 112 + b.e / 2, F.serif, '#f6f1e6', { size: b.size, align: 'center', stroke: .2, strokeColor: '#0d0e0d' });
     });
   },
   bar(k) {
-    const c = k.c, t = k.card.title, s = sub(k), w = Math.min(1300, Math.max(widthOf(c, t, F.serif(50)) * 1.06 + 230, widthOf(c, s, F.serif(34)) + 130)), h = s ? 196 : 108, y = H - 130 - h;
-    k.base(() => { deco(c, 80, y, w, h, t); if (s) put(c, s, 80 + w / 2, y + 150, F.serif, '#9494f7', { size: 34, max: w - 120, align: 'center' }); });
+    const c = k.c, t = k.card.title, s = sub(k), b = two(k, s, F.serif, 38, 1170), w = Math.max(Math.min(1300, widthOf(c, t, F.serif(50)) * 1.06 + 230), b.w + 130), h = s ? 196 + b.e : 108, y = H - 130 - h;
+    k.base(() => { deco(c, 80, y, w, h, t); if (s) put(c, s, 80 + w / 2, y + 150 + b.e / 2, F.serif, '#b4b4ff', { size: b.size, align: 'center' }); });
   },
 };
 
@@ -97,16 +97,16 @@ STYLES.punk = {
       paper: (w, h, i) => { torn(c, 12, 14, w, h, PK[(i + 1) % 3], i + 70, null); torn(c, 0, 0, w, h, '#f4f1ea', i + 40, '#fff'); dots(c, 8, h * .55, w - 16, h * .45 - 8, '#dcd8cd', 18, (u, v) => u + v - .9); }, deg: [-1.6, 1.2, -.8, 1.5] });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', f = z => F.sans(z, 900), z = Math.min(1, 1360 / widthOf(c, t, f(190))), w = widthOf(c, t, f(190 * z)) + 150;
-    k.base(() => turned(c, 960, r[1] ? 480 : 540, -3.5, () => {
+    const c = k.c, r = rows2(k), t = r[0] || '', f = z => F.sans(z, 900), z = Math.min(1, 1360 / widthOf(c, t, f(190))), w = widthOf(c, t, f(190 * z)) + 150, b = two(k, r[1], f, 82, 1200);
+    k.base(() => turned(c, 960, r[1] ? 480 - b.e / 2 : 540, -3.5, () => {
       const R = rnd(9); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + R() * .2, q = 1 + R() * .12; scrawl(c, [[Math.cos(a) * (w / 2 + 50) * q, Math.sin(a) * 200 * q], [Math.cos(a) * (w / 2 + 130) * q, Math.sin(a) * 285 * q]], i % 3 ? '#fff' : PK[1], 11); }
       torn(c, -w / 2 + 16, -118, w, 262, PK[2], 81, null); torn(c, -w / 2 - 14, -146, w, 262, PK[1], 82, null); torn(c, -w / 2, -132, w, 262, PK[0], 83); dots(c, -w / 2 + 6, -126, w - 12, 250, '#f2b800', 24, u => u * 1.3 - .4);
-      misprint(c, t, 0, 4, 190 * z, 1400); if (r[1]) turned(c, 60, 212, 2, () => { const q = Math.min(1200, widthOf(c, r[1], f(82))) + 70; torn(c, -q / 2, -62, q, 124, '#141414', 84); put(c, r[1], 0, 2, f, '#fff', { size: 82, max: 1200, align: 'center' }); });
+      misprint(c, t, 0, 4, 190 * z, 1400); if (r[1]) turned(c, 60, 212 + b.e / 2, 2, () => { const q = b.w + 70; torn(c, -q / 2, -62 - b.e / 2, q, 124 + b.e, '#141414', 84); put(c, r[1], 0, 2, f, '#fff', { size: b.size, align: 'center' }); });
     }));
   },
   bar(k) {
-    const c = k.c, f = z => F.sans(z, 900), s = sub(k), w = Math.min(1200, widthOf(c, k.card.title, f(62))) + 90;
-    k.base(() => turned(c, 90, H - 230, -2, () => { torn(c, 10, -46, w, 108, PK[1], 91, null); torn(c, -6, -58, w, 108, PK[2], 92, null); torn(c, 0, -52, w, 104, PK[0], 93); misprint(c, k.card.title, 42, 2, 62, 1200, 'left'); if (s) { const q = Math.min(1200, widthOf(c, s, F.sans(36))) + 56; torn(c, 30, 62, q, 60, '#141414', 94); put(c, s, 58, 93, F.sans, '#fff', { size: 36, max: 1200 }); } cross(c, w + 44, -20, 18, PK[1], 9); }));
+    const c = k.c, f = z => F.sans(z, 900), s = sub(k), w = Math.min(1200, widthOf(c, k.card.title, f(62))) + 90, b = two(k, s, F.sans, 36, 1200);
+    k.base(() => turned(c, 90, H - 230 - b.e, -2, () => { torn(c, 10, -46, w, 108, PK[1], 91, null); torn(c, -6, -58, w, 108, PK[2], 92, null); torn(c, 0, -52, w, 104, PK[0], 93); misprint(c, k.card.title, 42, 2, 62, 1200, 'left'); if (s) { const q = b.w + 56; torn(c, 30, 62, q, 60 + b.e, '#141414', 94); put(c, s, 58, 93 + b.e / 2, F.sans, '#fff', { size: b.size }); } cross(c, w + 44, -20, 18, PK[1], 9); }));
   },
 };
 // 一張張紙卡的全螢幕排法（龐克、怪盜共用）
@@ -132,51 +132,9 @@ function wash(c, x, y, w, h, fade, seed, a = .9) {
   }
   c.save(); c.globalAlpha *= a; c.drawImage(v, 0, 0); c.restore();
 }
-function petals(c, list) { for (const [x, y, r, a] of list) turned(c, x, y, a, () => { const g = c.createLinearGradient(-r, 0, r, 0); g.addColorStop(0, '#6d1620'); g.addColorStop(1, '#b63540'); c.fillStyle = g; c.beginPath(); c.moveTo(-r, 0); c.bezierCurveTo(-r * .5, -r * .7, r * .6, -r * .62, r, r * .08); c.bezierCurveTo(r * .4, r * .3, -r * .3, r * .5, -r, 0); c.fill(); c.strokeStyle = 'rgba(255,220,210,.28)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-r * .8, 0); c.quadraticCurveTo(0, -r * .24, r * .85, r * .04); c.stroke(); }); }
-function flourish(c, x, y, w, col = 'rgba(214,196,160,.85)') { // 新藝術風的捲線，線條由中間往外變細
-  for (const s of [-1, 1]) {
-    const g = c.createLinearGradient(x, 0, x + s * w / 2, 0); g.addColorStop(0, col); g.addColorStop(.7, col); g.addColorStop(1, 'rgba(214,196,160,0)'); c.strokeStyle = g; c.lineCap = 'round';
-    c.lineWidth = 2; c.beginPath(); c.moveTo(x + s * 16, y); c.bezierCurveTo(x + s * w * .14, y - 12, x + s * w * .24, y + 10, x + s * w * .5, y); c.stroke();
-    c.lineWidth = 1.4; c.beginPath(); c.moveTo(x + s * w * .12, y - 4); c.bezierCurveTo(x + s * w * .17, y - 24, x + s * w * .27, y - 22, x + s * w * .25, y - 10); c.bezierCurveTo(x + s * w * .24, y - 4, x + s * w * .2, y - 6, x + s * w * .21, y - 11); c.stroke();
-    c.beginPath(); c.moveTo(x + s * w * .2, y + 5); c.bezierCurveTo(x + s * w * .26, y + 20, x + s * w * .34, y + 15, x + s * w * .32, y + 7); c.stroke();
-  }
-  gem(c, x, y, 7, null, col, 1.6); gem(c, x, y, 2.6, col);
-}
 const inkText = { hc: IVORY, bc: '#bdb7ab', hot: '#f1d9ae' };
 const inkRule = (c, x, y, w) => { const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, 'rgba(214,196,160,.55)'); g.addColorStop(1, 'rgba(214,196,160,0)'); c.fillStyle = g; c.fillRect(x + 14, y, w - 14, 1.2); gem(c, x + 4, y, 4, 'rgba(214,196,160,.8)'); };
-STYLES.ink = {
-  panel(k) {
-    const c = k.c, w = 470, x = k.left ? 80 : W - w - 80, L = k.card.items.length ? stack(k, w, 640, INKP) : { total: 0 }, h = 170 + L.total, y = (H - h) / 2;
-    k.base(() => {
-      wash(c, k.left ? 0 : W - 820, 0, 820, H, k.left ? [0, 0, 420, 0] : [420, 0, 0, 0], 7, .86);
-      put(c, k.card.title, x + w / 2, y + 44, F.serif, IVORY, { size: 64, max: w, align: 'center', track: .12 }); flourish(c, x + w / 2, y + 110, w * .94);
-      petals(c, k.left ? [[x + w + 44, y + 8, 15, 35], [x + w + 86, y + 74, 9, 80]] : [[x - 44, y + 8, 15, 35], [x - 86, y + 74, 9, 80]]);
-    });
-    column(k, x, y + 160, w, L.total + 1, INKP, inkText, y => inkRule(c, x, y, w));
-  },
-  wide(k) {
-    const c = k.c;
-    k.base(() => {
-      c.fillStyle = `rgba(${INK},.72)`; c.fillRect(0, 0, W, H); wash(c, 0, 0, W, H, [360, 0, 360, 0], 21, .8);
-      const lit = c.createRadialGradient(960, 330, 0, 960, 330, 800); lit.addColorStop(0, 'rgba(150,132,104,.16)'); lit.addColorStop(1, 'rgba(150,132,104,0)'); c.fillStyle = lit; c.fillRect(0, 0, W, H);
-      for (const [r, a, l] of [[430, .16, 1.5], [442, .1, 1], [500, .14, 1.5]]) ring(c, 960, 540, r, `rgba(214,196,160,${a})`, l);
-      for (let i = 0; i < 120; i++) turned(c, 960, 540, i * 3, () => { c.fillStyle = 'rgba(214,196,160,.15)'; c.fillRect(-.7, -500, 1.4, i % 10 ? 10 : 34); }); for (let i = 0; i < 12; i++) turned(c, 960, 540, i * 30, () => gem(c, 0, -471, 5, 'rgba(214,196,160,.3)'));
-      put(c, k.card.title, 960, 258, F.serif, IVORY, { size: 122, max: 1500, align: 'center', track: .16 }); flourish(c, 960, 372, 760);
-      petals(c, [[300, 210, 20, 20], [372, 292, 11, 70], [1622, 846, 22, 40], [1548, 912, 11, 100]]);
-    });
-    grid(k, 190, 460, W - 380, 460, 120, { hf: F.serif, hs: 60, bf: thinSans, hotf: F.sans, bs: 43, lh: 1.55, gap: 0, ic: 170 }, { ...inkText, align: 'center' }, (x, y, h) => { const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(214,196,160,0)'); g.addColorStop(.5, 'rgba(214,196,160,.4)'); g.addColorStop(1, 'rgba(214,196,160,0)'); c.fillStyle = g; c.fillRect(x, y, 1.4, h); gem(c, x + .7, y + h / 2, 6, 'rgba(214,196,160,.8)'); });
-  },
-  pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1240 / (widthOf(c, t, F.serif(176)) * 1.1)), w = widthOf(c, t, F.serif(176 * z)) * 1.1, h = r[1] ? 470 : 340, y = 540 - h / 2;
-    k.base(() => { wash(c, 960 - w / 2 - 330, y, w + 660, h, [400, 110, 400, 110], 33, .9); put(c, t, 960, y + (r[1] ? 176 : 156), F.serif, IVORY, { size: 176 * z, align: 'center', track: .1 }); flourish(c, 960, y + (r[1] ? 292 : 268), Math.min(760, w));
-      if (r[1]) put(c, r[1], 960, y + 356, F.serif, '#cfc6b4', { size: 60, max: w + 60, align: 'center', track: .14 });
-      petals(c, [[960 - w / 2 - 74, y + 96, 20, 25], [960 - w / 2 - 128, y + 160, 11, 80], [960 + w / 2 + 84, y + h - 110, 16, -35]]); });
-  },
-  bar(k) {
-    const c = k.c, s = sub(k), w = Math.max(widthOf(c, k.card.title, F.serif(58)) * 1.08, widthOf(c, s, F.sans(35, 400)));
-    k.base(() => { wash(c, 0, H - 370, Math.min(1500, w) + 560, 270, [0, 80, 420, 80], 41, .88); c.fillStyle = 'rgba(214,196,160,.8)'; c.fillRect(104, H - 288, 2, s ? 116 : 70); gem(c, 105, H - 296, 5, 'rgba(214,196,160,.9)'); put(c, k.card.title, 136, H - 254, F.serif, IVORY, { size: 58, max: 1400, track: .08 }); if (s) put(c, s, 137, H - 190, thinSans, '#c4bdb0', { size: 35, max: 1400 }); petals(c, [[w + 210, H - 276, 14, -30], [w + 262, H - 226, 8, 40]]); });
-  },
-};
+// 畫法在 styles7.js
 const thinSans = z => F.sans(z, 400), INKP = { hf: F.serif, hs: 44, bf: thinSans, hotf: F.sans, bs: 33, lh: 1.5, gap: 46, ic: 100 };
 
 // ── 怪盜紅黑：斜切色塊、剪報拼字、星星與網點 ──
@@ -214,16 +172,16 @@ STYLES.phantom = {
       paper: (w, h) => { shape(c, [[-14, 12], [w + 6, -14], [w + 20, h + 4], [8, h + 18]], '#fff'); shape(c, [[-2, 20], [w - 6, -3], [w + 6, h - 6], [16, h + 6]], JET); } });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', f = z => F.sans(z, 900), w = Math.min(1380, widthOf(c, t, f(200)) * 1.18);
-    k.base(() => turned(c, 960, r[1] ? 490 : 540, -4, () => {
+    const c = k.c, r = rows2(k), t = r[0] || '', f = z => F.sans(z, 900), w = Math.min(1380, widthOf(c, t, f(200)) * 1.18), b = two(k, r[1], f, 84, 1200);
+    k.base(() => turned(c, 960, r[1] ? 490 - b.e / 2 : 540, -4, () => {
       const R = rnd(5), burst = q => { const p = []; const R = rnd(5); for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, u = (i % 2 ? 1 : 1.28 + R() * .16) * q; p.push([Math.cos(a) * (w / 2 + 60) * u, Math.sin(a) * 180 * u]); } return p; };
       shape(c, burst(1.09), RED); shape(c, burst(1.03), '#fff'); shape(c, burst(1), JET); star(c, -w / 2 - 20, -150, 62, RED); star(c, w / 2 + 40, 140, 46, '#fff');
-      ransom(c, t, 0, 0, 200, 1380); if (r[1]) { const q = Math.min(1200, widthOf(c, r[1], f(84))) + 90; turned(c, 70, 218, 1.5, () => { shape(c, [[-q / 2 + 14, -56], [q / 2 + 34, -62], [q / 2 + 10, 74], [-q / 2 - 12, 78]], RED); shape(c, [[-q / 2, -64], [q / 2 + 20, -70], [q / 2, 62], [-q / 2 - 24, 66]], '#fff'); put(c, r[1], 0, 2, f, JET, { size: 84, max: 1200, align: 'center' }); }); }
+      ransom(c, t, 0, 0, 200, 1380); if (r[1]) { const q = b.w + 90, e = b.e / 2; turned(c, 70, 218 + e, 1.5, () => { shape(c, [[-q / 2 + 14, -56 - e], [q / 2 + 34, -62 - e], [q / 2 + 10, 74 + e], [-q / 2 - 12, 78 + e]], RED); shape(c, [[-q / 2, -64 - e], [q / 2 + 20, -70 - e], [q / 2, 62 + e], [-q / 2 - 24, 66 + e]], '#fff'); put(c, r[1], 0, 2, f, JET, { size: b.size, align: 'center' }); }); }
     }));
   },
   bar(k) {
-    const c = k.c, s = sub(k), y = H - 250;
+    const c = k.c, s = sub(k), b = two(k, s, F.sans, 36, 1300), y = H - 250 - b.e;
     k.base(() => { c.font = F.sans(72, 900); const w = Math.min(1200, widthOf(c, k.card.title, F.sans(72, 900)) * 1.2); shape(c, [[0, y - 66], [w + 200, y - 92], [w + 130, y + 72], [0, y + 88]], '#fff'); shape(c, [[0, y - 52], [w + 178, y - 77], [w + 118, y + 58], [0, y + 74]], RED); shape(c, [[0, y + 34], [w + 130, y + 14], [w + 118, y + 58], [0, y + 74]], '#a50d15');
-      turned(c, 80, y - 4, -1.5, () => ransom(c, k.card.title, 0, 0, 72, 1200, 'left')); if (s) { const q = Math.min(1300, widthOf(c, s, F.sans(36))) + 130; shape(c, [[0, y + 84], [q + 16, y + 72], [q, y + 134], [0, y + 142]], JET); put(c, s, 84, y + 108, F.sans, '#fff', { size: 36, max: 1300 }); } });
+      turned(c, 80, y - 4, -1.5, () => ransom(c, k.card.title, 0, 0, 72, 1200, 'left')); if (s) { const q = b.w + 130; shape(c, [[0, y + 84], [q + 16, y + 72], [q, y + 134 + b.e], [0, y + 142 + b.e]], JET); put(c, s, 84, y + 108 + b.e / 2, F.sans, '#fff', { size: b.size }); } });
   },
 };

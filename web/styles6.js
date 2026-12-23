@@ -24,12 +24,12 @@ STYLES.grace = {
     grid(k, 170, 470, W - 340, 430, 110, { hf: F.serif, hs: 62, bf: thin, hotf: F.sans, bs: 43, lh: 1.55, gap: 0, ic: 160 }, { ...grText, align: 'center' });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', y = r[1] ? 500 : 540;
-    k.base(() => { band(c, y - 250, r[1] ? 590 : 500, .9); gleam(c, 960, y, 620, .3); motes(c, 260, y - 190, 1400, r[1] ? 420 : 360, 34, 7); c.save(); c.shadowColor = `rgba(${GR.g},.85)`; c.shadowBlur = 34; put(c, plain(t), 960, y, F.serif, '#e9cf92', { size: 190, max: 1500, align: 'center', track: .18 }); c.restore(); put(c, t, 960, y, F.serif, '#f3dfae', { size: 190, max: 1500, align: 'center', track: .18 }); graceRule(c, 960, y + 130, 1000); if (r[1]) put(c, r[1], 960, y + 194, F.serif, GR.w, { size: 60, max: 1400, align: 'center', track: .16 }); });
+    const c = k.c, r = rows2(k), t = r[0] || '', b = two(k, r[1], F.serif, 60, 1400, .16), y = r[1] ? 500 - b.e / 2 : 540;
+    k.base(() => { band(c, y - 250, r[1] ? 590 + b.e : 500, .9); gleam(c, 960, y, 620, .3); motes(c, 260, y - 190, 1400, r[1] ? 420 : 360, 34, 7); c.save(); c.shadowColor = `rgba(${GR.g},.85)`; c.shadowBlur = 34; put(c, plain(t), 960, y, F.serif, '#e9cf92', { size: 190, max: 1500, align: 'center', track: .18 }); c.restore(); put(c, t, 960, y, F.serif, '#f3dfae', { size: 190, max: 1500, align: 'center', track: .18 }); graceRule(c, 960, y + 130, 1000); if (r[1]) put(c, r[1], 960, y + 194 + b.e / 2, F.serif, GR.w, { size: b.size, align: 'center', track: .16 }); });
   },
   bar(k) {
-    const c = k.c, s = sub(k), y = H - 250;
-    k.base(() => { const g = c.createLinearGradient(0, 0, 1250, 0); g.addColorStop(0, 'rgba(11,10,8,.92)'); g.addColorStop(.55, 'rgba(11,10,8,.72)'); g.addColorStop(1, 'rgba(11,10,8,0)'); c.fillStyle = g; c.fillRect(0, y - 66, 1250, s ? 184 : 132); gleam(c, 78, y, 90, .5); gem(c, 78, y, 17, '#15120c', `rgb(${GR.g})`, 3); gem(c, 78, y, 6, '#ffe7a8'); put(c, k.card.title, 126, y, F.serif, GR.w, { size: 60, max: 1050, track: .1 }); if (s) put(c, s, 128, y + 70, thin, '#b9ae93', { size: 35, max: 1050 }); });
+    const c = k.c, s = sub(k), b = two(k, s, thin, 35, 1050, 0, 1150), y = H - 250 - b.e;
+    k.base(() => { const g = c.createLinearGradient(0, 0, 1250, 0); g.addColorStop(0, 'rgba(11,10,8,.92)'); g.addColorStop(.55, 'rgba(11,10,8,.72)'); g.addColorStop(1, 'rgba(11,10,8,0)'); c.fillStyle = g; c.fillRect(0, y - 66, 1250, s ? 184 + b.e : 132); gleam(c, 78, y, 90, .5); gem(c, 78, y, 17, '#15120c', `rgb(${GR.g})`, 3); gem(c, 78, y, 6, '#ffe7a8'); put(c, k.card.title, 126, y, F.serif, GR.w, { size: 60, max: 1050, track: .1 }); if (s) put(c, s, 128, y + 70 + b.e / 2, thin, '#b9ae93', { size: b.size }); });
   },
 };
 
@@ -59,13 +59,13 @@ STYLES.joker = {
     sheets(k, { top: 370, h: 620, g: 54, mx: 120, hs: [66, 55], bs: [44, 33], pad: 60, hf: F.pixel, bf: F.pixel, deg: [-2.2, 0, 2.2, 1], s: () => ({ hc: '#2c3a42', bc: '#4a5963', hot: JK.r }), paper: (w, h, i) => { chipBox(c, 0, 0, w, h, '#f4f1e8', 9); pip(c, i, 40, 44, 7, pipCol(i)); turned(c, w - 40, h - 44, 180, () => pip(c, i, 0, 0, 7, pipCol(i))); } });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1360 / widthOf(c, t, F.pixel(187))), w = widthOf(c, t, F.pixel(187 * z)) + 180, x = 960 - w / 2, y = r[1] ? 330 : 400;
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1360 / widthOf(c, t, F.pixel(187))), w = widthOf(c, t, F.pixel(187 * z)) + 180, x = 960 - w / 2, b = two(k, r[1], F.pixel, 77, 1000, 0, 1360), y = r[1] ? 330 - b.e / 2 : 400;
     k.base(() => { chipBox(c, x - 18, y - 18, w + 36, 306, JK.k, 9); c.save(); c.beginPath(); c.rect(x + 9, y + 9, w - 18, 252); c.clip(); c.imageSmoothingEnabled = false; const sh = 1600 * 9 / 16; c.drawImage(swirl('pop', ['#a82f32', '#d8433b', '#f0644a']), 960 - 800, y + 135 - sh / 2, 1600, sh); c.restore(); pixText2(c, t, 960, y + 134, 187 * z, 1360);
-      if (r[1]) { const q = wOf(c, r[1], F.pixel(77), 1000) + 90; chipBox(c, 960 - q / 2, y + 322, q, 132, JK.b, 8); pixText2(c, r[1], 960, y + 387, 77, 1000); for (const s of [-1, 1]) { chipBox(c, 960 + s * (q / 2 + 76) - 44, y + 330, 88, 116, '#f4f1e8', 6); pip(c, s < 0 ? 0 : 1, 960 + s * (q / 2 + 76), y + 388, 11, pipCol(s < 0 ? 0 : 1)); } } });
+      if (r[1]) { const q = b.w + 90; chipBox(c, 960 - q / 2, y + 322, q, 132 + b.e, JK.b, 8); pixText2(c, r[1], 960, y + 387 + b.e / 2, b.size, 1400); for (const s of [-1, 1]) { chipBox(c, 960 + s * (q / 2 + 76) - 44, y + 330 + b.e / 2, 88, 116, '#f4f1e8', 6); pip(c, s < 0 ? 0 : 1, 960 + s * (q / 2 + 76), y + 388 + b.e / 2, 11, pipCol(s < 0 ? 0 : 1)); } } });
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = wOf(c, k.card.title, F.pixel(55), 1200) + 90, y = H - 300;
-    k.base(() => { chipBox(c, 88, y, w, 108, JK.r); pixText2(c, k.card.title, 132, y + 54, 55, 1200, JK.w, 'left'); if (s) { const q = wOf(c, s, F.pixel(33), 1200) + 76; chipBox(c, 88, y + 122, q, 76, JK.b); pixText2(c, s, 126, y + 160, 33, 1200, JK.w, 'left'); } });
+    const c = k.c, s = sub(k), w = wOf(c, k.card.title, F.pixel(55), 1200) + 90, b = two(k, s, F.pixel, 33, 1200), y = H - 300 - b.e;
+    k.base(() => { chipBox(c, 88, y, w, 108, JK.r); pixText2(c, k.card.title, 132, y + 54, 55, 1200, JK.w, 'left'); if (s) { const q = b.w + 76; chipBox(c, 88, y + 122, q, 76 + b.e, JK.b); pixText2(c, s, 126, y + 160 + b.e / 2, b.size, 1700, JK.w, 'left'); } });
   },
 };
 
@@ -86,12 +86,12 @@ STYLES.under = {
     sheets(k, { top: 340, h: 620, g: 50, mx: 110, hs: [66, 55], bs: [44, 33], pad: 60, hf: F.pixel, bf: F.pixel, deg: [0, 0, 0, 0], s: () => unText, paper: (w, h, i) => { c.fillStyle = i ? '#fff' : '#ff9a2e'; c.fillRect(0, 0, w, h); c.fillStyle = '#000'; c.fillRect(9, 9, w - 18, h - 18); if (!i) soulMark(c, w - 58, 58, 7); } });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1300 / widthOf(c, t, F.pixel(176))), w = Math.max(widthOf(c, t, F.pixel(176 * z)) + 180, 900), h = r[1] ? 430 : 300, x = 960 - w / 2, y = 540 - h / 2;
-    k.base(() => { talk(c, x, y, w, h, 12); put(c, t, 960, y + (r[1] ? 156 : h / 2), F.pixel, '#fff', { size: 176 * z, align: 'center' }); if (r[1]) { const q = put(c, r[1], 990, y + 320, F.pixel, '#fff', { size: 77, max: w - 240, align: 'center' }); soulMark(c, 990 - q / 2 - 56, y + 318, 8); } });
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1300 / widthOf(c, t, F.pixel(176))), w0 = Math.max(widthOf(c, t, F.pixel(176 * z)) + 180, 900), b = two(k, r[1], F.pixel, 77, w0 - 240), w = Math.max(w0, b.w + 240), h = r[1] ? 430 + b.e : 300, x = 960 - w / 2, y = 540 - h / 2;
+    k.base(() => { talk(c, x, y, w, h, 12); put(c, t, 960, y + (r[1] ? 156 : h / 2), F.pixel, '#fff', { size: 176 * z, align: 'center' }); if (r[1]) { const q = put(c, r[1], 990, y + 320 + b.e / 2, F.pixel, '#fff', { size: b.size, align: 'center' }); soulMark(c, 990 - q / 2 - 56, y + 318 + b.e / 2, 8); } });
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = Math.max(wOf(c, k.card.title, F.pixel(55), 1200), wOf(c, s, F.pixel(33), 1200)) + 160, h = s ? 186 : 126, y = H - 120 - h;
-    k.base(() => { talk(c, 86, y, w, h, 8); soulMark(c, 140, y + 64, 6); put(c, k.card.title, 184, y + 66, F.pixel, '#fff', { size: 55, max: 1200 }); if (s) put(c, s, 184, y + 132, F.pixel, '#ffe93b', { size: 33, max: 1200 }); });
+    const c = k.c, s = sub(k), b = two(k, s, F.pixel, 33, 1200), w = Math.max(wOf(c, k.card.title, F.pixel(55), 1200), b.w) + 160, h = s ? 186 + b.e : 126, y = H - 120 - h;
+    k.base(() => { talk(c, 86, y, w, h, 8); soulMark(c, 140, y + 64, 6); put(c, k.card.title, 184, y + 66, F.pixel, '#fff', { size: 55, max: 1200 }); if (s) put(c, s, 184, y + 132 + b.e / 2, F.pixel, '#ffe93b', { size: b.size }); });
   },
 };
 
@@ -121,11 +121,11 @@ STYLES.cabin = {
     sheets(k, { top: 330, h: 690, g: 60, mx: 130, hs: [62, 50], bs: [42, 34], pad: 74, hf: F.serif, bf: F.sans, deg: [-3, .8, 3, -1], s: () => cbText, paper: (w, h, i) => { oldCard(c, 0, 0, w, h, i * 7 + 21); for (let n = 0; n <= i % 3; n++) drop(c, w - 62 - n * 28, 58, 9); rune(c, i, w - 72, h - 66, 20); } });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1280 / widthOf(c, t, F.serif(196))), w = widthOf(c, t, F.serif(196 * z)) + 260, h = r[1] ? 470 : 350;
-    k.base(() => { const g = c.createRadialGradient(960, 540, 0, 960, 540, w * .72); g.addColorStop(0, 'rgba(20,8,2,.75)'); g.addColorStop(1, 'rgba(20,8,2,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); turned(c, 960, 540, -2, () => { oldCard(c, -w / 2, -h / 2, w, h, 41); put(c, t, 0, r[1] ? -52 : 4, F.serif, CB.k, { size: 196 * z, align: 'center', fat: .045 }); if (r[1]) { put(c, r[1], 0, 126, F.serif, CB.r, { size: 76, max: w - 280, align: 'center', fat: .03 }); rune(c, 0, -w / 2 + 92, 126, 30); rune(c, 3, w / 2 - 92, 126, 30); } }); });
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1280 / widthOf(c, t, F.serif(196))), w0 = widthOf(c, t, F.serif(196 * z)) + 260, b = two(k, r[1], F.serif, 76, w0 - 280), w = Math.max(w0, b.w + 280), h = r[1] ? 470 + b.e : 350;
+    k.base(() => { const g = c.createRadialGradient(960, 540, 0, 960, 540, w * .72); g.addColorStop(0, 'rgba(20,8,2,.75)'); g.addColorStop(1, 'rgba(20,8,2,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); turned(c, 960, 540, -2, () => { oldCard(c, -w / 2, -h / 2, w, h, 41); put(c, t, 0, r[1] ? -52 - b.e / 2 : 4, F.serif, CB.k, { size: 196 * z, align: 'center', fat: .045 }); if (r[1]) { put(c, r[1], 0, 126, F.serif, CB.r, { size: b.size, align: 'center', fat: .03 }); rune(c, 0, -w / 2 + 92, 126, 30); rune(c, 3, w / 2 - 92, 126, 30); } }); });
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = Math.max(wOf(c, k.card.title, F.serif(60), 1200), wOf(c, s, F.sans(34), 1200)) + 220, h = s ? 206 : 146, y = H - 110 - h;
-    k.base(() => { oldCard(c, 82, y, w, h, 51); rune(c, 1, 158, y + h / 2, 28); put(c, k.card.title, 214, y + 76, F.serif, CB.k, { size: 60, max: 1200, fat: .035 }); if (s) put(c, s, 216, y + 140, F.sans, CB.r, { size: 34, max: 1200 }); });
+    const c = k.c, s = sub(k), b = two(k, s, F.sans, 34, 1200), w = Math.max(wOf(c, k.card.title, F.serif(60), 1200), b.w) + 220, h = s ? 206 + b.e : 146, y = H - 110 - h;
+    k.base(() => { oldCard(c, 82, y, w, h, 51); rune(c, 1, 158, y + h / 2, 28); put(c, k.card.title, 214, y + 76, F.serif, CB.k, { size: 60, max: 1200, fat: .035 }); if (s) put(c, s, 216, y + 140 + b.e / 2, F.sans, CB.r, { size: b.size }); });
   },
 };

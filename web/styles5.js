@@ -19,12 +19,12 @@ STYLES.swiss = {
     grid(k, 100, 590, W - 200, 400, 70, { hf: heavy, hs: 66, bf: F.sans, bs: 44, lh: 1.44, gap: 0, ic: 130 }, { ...swText, top: true });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1400 / widthOf(c, t, heavy(230))), w = widthOf(c, t, heavy(230 * z)) + 130, x = 960 - w / 2, y = r[1] ? 350 : 410;
-    k.base(() => { c.fillStyle = SW.r; c.fillRect(x, y, w, 270); put(c, t, 960, y + 141, heavy, '#fff', { size: 230 * z, align: 'center', paper: false }); if (r[1]) { const q = wOf(c, r[1], heavy(80), w - 60) + 80; c.fillStyle = SW.p; c.fillRect(x, y + 270, q, 124); put(c, r[1], x + 40, y + 334, heavy, SW.k, { size: 80, max: w - 60 }); } });
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1400 / widthOf(c, t, heavy(230))), w = widthOf(c, t, heavy(230 * z)) + 130, x = 960 - w / 2, b = two(k, r[1], heavy, 80, w - 60, 0, 1800 - x), y = r[1] ? 350 - b.e / 2 : 410;
+    k.base(() => { c.fillStyle = SW.r; c.fillRect(x, y, w, 270); put(c, t, 960, y + 141, heavy, '#fff', { size: 230 * z, align: 'center', paper: false }); if (r[1]) { const q = b.w + 80; c.fillStyle = SW.p; c.fillRect(x, y + 270, q, 124 + b.e); put(c, r[1], x + 40, y + 334 + b.e / 2, heavy, SW.k, { size: b.size }); } });
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = wOf(c, k.card.title, heavy(66), 1300) + 76, y = H - 290;
-    k.base(() => { c.fillStyle = SW.p; c.fillRect(90, y, w, 108); c.fillStyle = SW.r; c.fillRect(90, y, 16, s ? 176 : 108); put(c, k.card.title, 132, y + 56, heavy, SW.k, { size: 66, max: 1300 }); if (s) { const q = wOf(c, s, F.sans(36), 1300) + 74; c.fillStyle = SW.k; c.fillRect(106, y + 108, q, 68); put(c, s, 132, y + 143, F.sans, '#fff', { size: 36, max: 1300 }); } });
+    const c = k.c, s = sub(k), w = wOf(c, k.card.title, heavy(66), 1300) + 76, b = two(k, s, F.sans, 36, 1300), y = H - 290 - b.e;
+    k.base(() => { c.fillStyle = SW.p; c.fillRect(90, y, w, 108); c.fillStyle = SW.r; c.fillRect(90, y, 16, s ? 176 + b.e : 108); put(c, k.card.title, 132, y + 56, heavy, SW.k, { size: 66, max: 1300 }); if (s) { const q = b.w + 74; c.fillStyle = SW.k; c.fillRect(106, y + 108, q, 68 + b.e); put(c, s, 132, y + 143 + b.e / 2, F.sans, '#fff', { size: b.size }); } });
   },
 };
 
@@ -45,12 +45,12 @@ STYLES.brutal = {
     sheets(k, { top: 390, h: 590, g: 56, mx: 110, hs: [64, 52], bs: [44, 37], pad: 50, hf: heavy, bf: F.sans, deg: [0, 0, 0, 0], s: i => i % 4 < 3 ? { ...brText, hot: BK, mark: 'rgba(255,255,255,.85)' } : brText, paper: (w, h, i) => { slabBox(c, 0, 0, w, h, [BR[0], BR[1], BR[2], '#fffdf5'][i % 4], 18, 14, 7); } });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1340 / widthOf(c, t, heavy(200))), w = widthOf(c, t, heavy(200 * z)) + 150, x = 960 - w / 2, y = r[1] ? 350 : 410;
-    k.base(() => { slabBox(c, x, y, w, 270, BR[0], 24, 20, 10); put(c, t, 960, y + 140, heavy, BK, { size: 200 * z, align: 'center', edge: .13, paper: false }); if (r[1]) turned(c, 1000, y + 330, -2, () => { const q = wOf(c, r[1], heavy(76), 1200) + 96; slabBox(c, -q / 2, -58, q, 116, BR[1], 60, 10, 7); put(c, r[1], 0, 2, heavy, BK, { size: 76, max: 1200, align: 'center', edge: .15, paper: false }); }); star(c, x + 6, y + 6, 74, BK, 8, .6); star(c, x, y, 62, BR[3], 8, .6); });
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1340 / widthOf(c, t, heavy(200))), w = widthOf(c, t, heavy(200 * z)) + 150, x = 960 - w / 2, b = two(k, r[1], heavy, 76, 1200), y = r[1] ? 350 - b.e / 2 : 410;
+    k.base(() => { slabBox(c, x, y, w, 270, BR[0], 24, 20, 10); put(c, t, 960, y + 140, heavy, BK, { size: 200 * z, align: 'center', edge: .13, paper: false }); if (r[1]) turned(c, 1000, y + 330 + b.e / 2, -2, () => { const q = b.w + 96; slabBox(c, -q / 2, -58 - b.e / 2, q, 116 + b.e, BR[1], 60, 10, 7); put(c, r[1], 0, 2, heavy, BK, { size: b.size, align: 'center', edge: .15, paper: false }); }); star(c, x + 6, y + 6, 74, BK, 8, .6); star(c, x, y, 62, BR[3], 8, .6); });
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = wOf(c, k.card.title, heavy(60), 1300) + 84, y = H - 300;
-    k.base(() => { if (s) { const q = wOf(c, s, F.sans(36), 1300) + 76; slabBox(c, 118, y + 98, q, 74, '#fffdf5', 12, 8, 5); put(c, s, 156, y + 137, F.sans, BK, { size: 36, max: 1300 }); } slabBox(c, 90, y, w, 106, BR[2], 14, 9, 6); put(c, k.card.title, 132, y + 55, heavy, BK, { size: 60, max: 1300, edge: .15, paper: false }); });
+    const c = k.c, s = sub(k), w = wOf(c, k.card.title, heavy(60), 1300) + 84, b = two(k, s, F.sans, 36, 1300), y = H - 300 - b.e;
+    k.base(() => { if (s) { const q = b.w + 76; slabBox(c, 118, y + 98, q, 74 + b.e, '#fffdf5', 12, 8, 5); put(c, s, 156, y + 137 + b.e / 2, F.sans, BK, { size: b.size }); } slabBox(c, 90, y, w, 106, BR[2], 14, 9, 6); put(c, k.card.title, 132, y + 55, heavy, BK, { size: 60, max: 1300, edge: .15, paper: false }); });
   },
 };
 
@@ -75,12 +75,12 @@ STYLES.chrome = {
     sheets(k, { top: 400, h: 580, g: 44, mx: 110, hs: [60, 50], bs: [43, 36], pad: 58, hf: F.sans, bf: thin, deg: [0, 0, 0, 0], s: () => chText, paper: (w, h) => capsule(c, 0, 0, w, h, 46) });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', y = r[1] ? 480 : 540, w = wOf(c, t, heavy(240), 1500);
-    k.base(() => { c.save(); c.translate(960, y); c.rotate(-.12); c.scale(1, .26); ring(c, 0, 0, w / 2 + 130, 'rgba(12,16,26,.8)', 60); ring(c, 0, 0, w / 2 + 130, '#c3cfe3', 14); c.restore(); metalText(c, t, 960, y, 240, 1500); glint(c, 960 + w / 2 + 10, y - 110, 92); glint(c, 960 - w / 2 - 20, y + 84, 50); if (r[1]) { const q = wOf(c, r[1], F.sans(66), 1200) + 110; capsule(c, 960 - q / 2, y + 150, q, 116, 58); put(c, r[1], 960, y + 210, F.sans, '#fff', { size: 66, max: 1200, align: 'center', track: .04 }); } });
+    const c = k.c, r = rows2(k), t = r[0] || '', b = two(k, r[1], F.sans, 66, 1200, .04), y = r[1] ? 480 - b.e / 2 : 540, w = wOf(c, t, heavy(240), 1500);
+    k.base(() => { c.save(); c.translate(960, y); c.rotate(-.12); c.scale(1, .26); ring(c, 0, 0, w / 2 + 130, 'rgba(12,16,26,.8)', 60); ring(c, 0, 0, w / 2 + 130, '#c3cfe3', 14); c.restore(); metalText(c, t, 960, y, 240, 1500); glint(c, 960 + w / 2 + 10, y - 110, 92); glint(c, 960 - w / 2 - 20, y + 84, 50); if (r[1]) { const q = b.w + 110; capsule(c, 960 - q / 2, y + 150, q, 116 + b.e, 58); put(c, r[1], 960, y + 210 + b.e / 2, F.sans, '#fff', { size: b.size, align: 'center', track: .04 }); } });
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = Math.max(wOf(c, k.card.title, heavy(60), 1200), wOf(c, s, thin(35), 1200)) + 130, h = s ? 180 : 122, y = H - 120 - h;
-    k.base(() => { capsule(c, 84, y, w, h, 54); metalText(c, k.card.title, 148, y + 62, 60, 1200, 'left'); if (s) put(c, s, 150, y + 128, thin, '#c9d3e6', { size: 35, max: 1200 }); glint(c, 84 + w - 26, y + 18, 40); });
+    const c = k.c, s = sub(k), b = two(k, s, thin, 35, 1200), w = Math.max(wOf(c, k.card.title, heavy(60), 1200), b.w) + 130, h = s ? 180 + b.e : 122, y = H - 120 - h;
+    k.base(() => { capsule(c, 84, y, w, h, 54); metalText(c, k.card.title, 148, y + 62, 60, 1200, 'left'); if (s) put(c, s, 150, y + 128 + b.e / 2, thin, '#c9d3e6', { size: b.size }); glint(c, 84 + w - 26, y + 18, 40); });
   },
 };
 
@@ -101,12 +101,12 @@ STYLES.souls = {
     grid(k, 170, 460, W - 340, 430, 110, { hf: F.serif, hs: 60, bf: thin, hotf: F.sans, bs: 43, lh: 1.55, gap: 0, ic: 160 }, { ...soText, align: 'center' });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', y = r[1] ? 510 : 540;
-    k.base(() => { band(c, y - 230, r[1] ? 540 : 460); put(c, t, 960, y, F.serif, SO.r, { size: 200, max: 1600, align: 'center', track: .2 }); if (r[1]) { hair(c, 960, y + 126, 900); put(c, r[1], 960, y + 184, F.serif, SO.w, { size: 58, max: 1400, align: 'center', track: .22 }); } });
+    const c = k.c, r = rows2(k), t = r[0] || '', b = two(k, r[1], F.serif, 58, 1400, .22), y = r[1] ? 510 - b.e / 2 : 540;
+    k.base(() => { band(c, y - 230, r[1] ? 540 + b.e : 460); put(c, t, 960, y, F.serif, SO.r, { size: 200, max: 1600, align: 'center', track: .2 }); if (r[1]) { hair(c, 960, y + 126, 900); put(c, r[1], 960, y + 184 + b.e / 2, F.serif, SO.w, { size: b.size, align: 'center', track: .22 }); } });
   },
   bar(k) {
-    const c = k.c, s = sub(k), y = H - 250;
-    k.base(() => { c.save(); const g = c.createLinearGradient(0, 0, 1300, 0); g.addColorStop(0, 'rgba(4,4,5,.92)'); g.addColorStop(.5, 'rgba(4,4,5,.75)'); g.addColorStop(1, 'rgba(4,4,5,0)'); c.fillStyle = g; c.fillRect(0, y - 62, 1300, s ? 172 : 124); c.fillStyle = SO.r; c.fillRect(0, y - 62, 10, s ? 172 : 124); c.restore(); put(c, k.card.title, 110, y, F.serif, SO.w, { size: 62, max: 1100, track: .12 }); if (s) put(c, s, 112, y + 68, thin, '#a8a296', { size: 35, max: 1100, track: .04 }); });
+    const c = k.c, s = sub(k), b = two(k, s, thin, 35, 1100, .04, 1200), y = H - 250 - b.e;
+    k.base(() => { c.save(); const g = c.createLinearGradient(0, 0, 1300, 0); g.addColorStop(0, 'rgba(4,4,5,.92)'); g.addColorStop(.5, 'rgba(4,4,5,.75)'); g.addColorStop(1, 'rgba(4,4,5,0)'); c.fillStyle = g; c.fillRect(0, y - 62, 1300, s ? 172 + b.e : 124); c.fillStyle = SO.r; c.fillRect(0, y - 62, 10, s ? 172 + b.e : 124); c.restore(); put(c, k.card.title, 110, y, F.serif, SO.w, { size: 62, max: 1100, track: .12 }); if (s) put(c, s, 112, y + 68 + b.e / 2, thin, '#a8a296', { size: b.size, track: .04 }); });
   },
 };
 
@@ -127,12 +127,12 @@ STYLES.neon = {
     sheets(k, { top: 370, h: 580, g: 48, mx: 140, hs: [60, 50], bs: [43, 36], pad: 50, hf: F.round, bf: F.sans, deg: [0, 0, 0, 0], s: () => neText, paper: (w, h, i) => { rrFill(c, 0, 0, w, h, 26, 'rgba(12,9,22,.9)'); tube(c, () => rr(c, 0, 0, w, h, 26), [NE.y, NE.p, NE.c][i % 3], 5); } });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1280 / widthOf(c, t, F.round(210))), w = widthOf(c, t, F.round(210 * z)) + 220, h = r[1] ? 440 : 320, x = 960 - w / 2, y = 540 - h / 2;
-    k.base(() => { rrFill(c, x - 26, y - 26, w + 52, h + 52, 60, NE.d); tube(c, () => rr(c, x, y, w, h, 44), NE.c, 9); neonText(c, t, 960, y + (r[1] ? 164 : h / 2), 210 * z, 1300, NE.p); if (r[1]) neonText(c, r[1], 960, y + 338, 82, w - 120, NE.y); });
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1280 / widthOf(c, t, F.round(210))), w0 = widthOf(c, t, F.round(210 * z)) + 220, b = two(k, r[1], F.round, 82, w0 - 120), w = Math.max(w0, b.w + 120), h = r[1] ? 440 + b.e : 320, x = 960 - w / 2, y = 540 - h / 2;
+    k.base(() => { rrFill(c, x - 26, y - 26, w + 52, h + 52, 60, NE.d); tube(c, () => rr(c, x, y, w, h, 44), NE.c, 9); neonText(c, t, 960, y + (r[1] ? 164 : h / 2), 210 * z, 1300, NE.p); if (r[1]) neonText(c, r[1], 960, y + 338 + b.e / 2, b.size, w - 110, NE.y); });
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = Math.max(wOf(c, k.card.title, F.round(64), 1200), wOf(c, s, F.sans(35), 1200)) + 120, h = s ? 184 : 124, y = H - 120 - h;
-    k.base(() => { rrFill(c, 84, y, w, h, 28, NE.d); tube(c, () => rr(c, 98, y + 14, w - 28, h - 28, 18), NE.p, 5); neonText(c, k.card.title, 142, y + 66, 64, 1200, NE.c, 'left'); if (s) put(c, s, 144, y + 130, F.sans, '#efeafc', { size: 35, max: 1200 }); });
+    const c = k.c, s = sub(k), b = two(k, s, F.sans, 35, 1200), w = Math.max(wOf(c, k.card.title, F.round(64), 1200), b.w) + 120, h = s ? 184 + b.e : 124, y = H - 120 - h;
+    k.base(() => { rrFill(c, 84, y, w, h, 28, NE.d); tube(c, () => rr(c, 98, y + 14, w - 28, h - 28, 18), NE.p, 5); neonText(c, k.card.title, 142, y + 66, 64, 1200, NE.c, 'left'); if (s) put(c, s, 144, y + 130 + b.e / 2, F.sans, '#efeafc', { size: b.size }); });
   },
 };
 
@@ -153,12 +153,12 @@ STYLES.chat = {
     sheets(k, { top: 360, h: 620, g: 50, mx: 110, hs: [58, 48], bs: [44, 37], pad: 50, hf: F.sans, bf: F.sans, deg: [0, 0, 0, 0], s: i => chatText(i % 2), paper: (w, h, i) => bubble(c, 0, 0, w, h, i % 2 ? CH.me : CH.ot, i % 2) });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1240 / widthOf(c, t, heavy(170))), w = widthOf(c, t, heavy(170 * z)) + 150, x = 960 - w / 2 + 60, y = r[1] ? 350 : 420;
-    k.base(() => shadowed(c, 30, () => { avatar(c, x - 96, y + 180, 70, CH.a[0], '貓'); rrFill(c, x, y, w, 250, [70, 70, 70, 16], '#fff'); c.shadowColor = 'transparent'; put(c, t, x + w / 2, y + 129, heavy, CH.b, { size: 170 * z, align: 'center', paper: true }); if (r[1]) { const q = wOf(c, r[1], F.sans(72), 1200) + 110; rrFill(c, x + w - q, y + 280, q, 128, [54, 54, 14, 54], CH.me); put(c, r[1], x + w - q / 2, y + 346, F.sans, '#fff', { size: 72, max: 1200, align: 'center' }); } }));
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1240 / widthOf(c, t, heavy(170))), w = widthOf(c, t, heavy(170 * z)) + 150, x = 960 - w / 2 + 60, b = two(k, r[1], F.sans, 72, 1200, 0, x + w - 170), y = r[1] ? 350 - b.e / 2 : 420;
+    k.base(() => shadowed(c, 30, () => { avatar(c, x - 96, y + 180, 70, CH.a[0], '貓'); rrFill(c, x, y, w, 250, [70, 70, 70, 16], '#fff'); c.shadowColor = 'transparent'; put(c, t, x + w / 2, y + 129, heavy, CH.b, { size: 170 * z, align: 'center', paper: true }); if (r[1]) { const q = b.w + 110; rrFill(c, x + w - q, y + 280, q, 128 + b.e, [54, 54, 14, 54], CH.me); put(c, r[1], x + w - q / 2, y + 346 + b.e / 2, F.sans, '#fff', { size: b.size, align: 'center' }); } }));
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = wOf(c, k.card.title, F.sans(56), 1200) + 90, y = H - 300;
-    k.base(() => shadowed(c, 20, () => { avatar(c, 124, y + 60, 42, CH.a[0], '貓'); rrFill(c, 186, y, w, 100, [40, 40, 40, 10], '#fff'); c.shadowColor = 'transparent'; put(c, k.card.title, 231, y + 52, F.sans, CH.b, { size: 56, max: 1200, paper: true }); if (s) { const q = wOf(c, s, F.sans(36), 1200) + 70; rrFill(c, 186, y + 114, q, 72, [30, 30, 30, 10], CH.me); put(c, s, 221, y + 151, F.sans, '#fff', { size: 36, max: 1200 }); } }));
+    const c = k.c, s = sub(k), w = wOf(c, k.card.title, F.sans(56), 1200) + 90, b = two(k, s, F.sans, 36, 1200), y = H - 300 - b.e;
+    k.base(() => shadowed(c, 20, () => { avatar(c, 124, y + 60, 42, CH.a[0], '貓'); rrFill(c, 186, y, w, 100, [40, 40, 40, 10], '#fff'); c.shadowColor = 'transparent'; put(c, k.card.title, 231, y + 52, F.sans, CH.b, { size: 56, max: 1200, paper: true }); if (s) { const q = b.w + 70; rrFill(c, 186, y + 114, q, 72 + b.e, [30, 30, 30, 10], CH.me); put(c, s, 221, y + 151 + b.e / 2, F.sans, '#fff', { size: b.size }); } }));
   },
 };
 
@@ -179,12 +179,12 @@ STYLES.receipt = {
     sheets(k, { top: 340, h: 670, g: 56, mx: 130, hs: [60, 48], bs: [42, 34], pad: 58, hf: F.sans, bf: thin, deg: [-1.4, .8, -.6, 1.2], s: () => rcText, paper: (w, h, i) => { slip(c, 0, 0, w, h); if (h > 330) barcode(c, 58, h - 66, w - 116, 34, RC, i + 9); } });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1300 / widthOf(c, t, heavy(190))), w = widthOf(c, t, heavy(190 * z)) + 170, h = r[1] ? 480 : 350;
-    k.base(() => turned(c, 960, 540, -2, () => { slip(c, -w / 2, -h / 2, w, h); put(c, t, 0, r[1] ? -84 : -24, heavy, RC, { size: 190 * z, align: 'center' }); const y = r[1] ? 40 : 92; dashes(c, -w / 2 + 60, y, w - 120); if (r[1]) { put(c, r[1], -w / 2 + 62, 112, F.sans, RC, { size: 66, max: w - 420 }); barcode(c, w / 2 - 300, 74, 240, 78, RC, 5); } }));
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1300 / widthOf(c, t, heavy(190))), w0 = widthOf(c, t, heavy(190 * z)) + 170, b = two(k, r[1], F.sans, 66, w0 - 420), w = Math.max(w0, b.w + 420), h = r[1] ? 480 + b.e : 350;
+    k.base(() => turned(c, 960, 540, -2, () => { slip(c, -w / 2, -h / 2, w, h); put(c, t, 0, r[1] ? -84 - b.e / 2 : -24, heavy, RC, { size: 190 * z, align: 'center' }); const y = r[1] ? 40 - b.e / 2 : 92; dashes(c, -w / 2 + 60, y, w - 120); if (r[1]) { put(c, r[1], -w / 2 + 62, 112, F.sans, RC, { size: b.size }); barcode(c, w / 2 - 300, 74, 240, 78, RC, 5); } }));
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = Math.max(wOf(c, k.card.title, heavy(58), 1200), wOf(c, s, F.sans(35), 1200)) + 110, h = s ? 194 : 124, y = H - 120 - h;
-    k.base(() => { slip(c, 88, y, w, h); put(c, k.card.title, 142, y + 64, heavy, RC, { size: 58, max: 1200 }); if (s) { dashes(c, 142, y + 108, w - 108); put(c, s, 142, y + 146, F.sans, '#4a4a4a', { size: 35, max: 1200 }); } });
+    const c = k.c, s = sub(k), b = two(k, s, F.sans, 35, 1200), w = Math.max(wOf(c, k.card.title, heavy(58), 1200), b.w) + 110, h = s ? 194 + b.e : 124, y = H - 120 - h;
+    k.base(() => { slip(c, 88, y, w, h); put(c, k.card.title, 142, y + 64, heavy, RC, { size: 58, max: 1200 }); if (s) { dashes(c, 142, y + 108, w - 108); put(c, s, 142, y + 146 + b.e / 2, F.sans, '#4a4a4a', { size: b.size }); } });
   },
 };
 
@@ -207,11 +207,11 @@ STYLES.glass = {
     sheets(k, { top: 350, h: 620, g: 40, mx: 110, hs: [60, 50], bs: [44, 37], pad: 54, hf: F.sans, bf: thin, deg: [0, 0, 0, 0], s: () => glText, paper: (w, h) => pane(c, 0, 0, w, h, 44) });
   },
   pop(k) {
-    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1300 / widthOf(c, t, heavy(180))), w = widthOf(c, t, heavy(180 * z)) + 200, h = r[1] ? 420 : 300, y = 540 - h / 2;
-    k.base(() => { pane(c, 960 - w / 2, y, w, h, 70); put(c, t, 960, y + (r[1] ? 160 : h / 2), heavy, '#fff', { size: 180 * z, align: 'center' }); if (r[1]) put(c, r[1], 960, y + 314, thin, '#e6ebf5', { size: 72, max: w - 160, align: 'center' }); });
+    const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1300 / widthOf(c, t, heavy(180))), w0 = widthOf(c, t, heavy(180 * z)) + 200, b = two(k, r[1], thin, 72, w0 - 160), w = Math.max(w0, b.w + 160), h = r[1] ? 420 + b.e : 300, y = 540 - h / 2;
+    k.base(() => { pane(c, 960 - w / 2, y, w, h, 70); put(c, t, 960, y + (r[1] ? 160 : h / 2), heavy, '#fff', { size: 180 * z, align: 'center' }); if (r[1]) put(c, r[1], 960, y + 314 + b.e / 2, thin, '#e6ebf5', { size: b.size, align: 'center' }); });
   },
   bar(k) {
-    const c = k.c, s = sub(k), w = Math.max(wOf(c, k.card.title, F.sans(58), 1200), wOf(c, s, thin(36), 1200)) + 120, h = s ? 176 : 118, y = H - 130 - h;
-    k.base(() => { pane(c, 86, y, w, h, 40, .64); put(c, k.card.title, 146, y + 60, F.sans, '#fff', { size: 58, max: 1200 }); if (s) put(c, s, 147, y + 126, thin, '#e6ebf5', { size: 36, max: 1200 }); });
+    const c = k.c, s = sub(k), b = two(k, s, thin, 36, 1200), w = Math.max(wOf(c, k.card.title, F.sans(58), 1200), b.w) + 120, h = s ? 176 + b.e : 118, y = H - 130 - h;
+    k.base(() => { pane(c, 86, y, w, h, 40, .64); put(c, k.card.title, 146, y + 60, F.sans, '#fff', { size: 58, max: 1200 }); if (s) put(c, s, 147, y + 126 + b.e / 2, thin, '#e6ebf5', { size: b.size }); });
   },
 };
