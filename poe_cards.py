@@ -23,7 +23,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 APP = "poe-cards"
 PORT = int(os.environ.get("POE_CARDS_PORT", "47831"))
 BASE = Path(__file__).resolve().parent

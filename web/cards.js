@@ -115,7 +115,11 @@ function grid(k, x, y, w, h, g, m, s, between) {
 }
 const rows2 = k => [k.card.title, ...k.card.lines].map(plain).filter(Boolean);
 const sub = k => plain(k.card.lines.join('　'));
-function shade(c, x0, x1, a) { const g = c.createLinearGradient(x0, 0, x1, 0); for (let i = 0; i <= 8; i++) { const p = i / 8; g.addColorStop(p, `rgba(8,8,9,${a * Math.pow(1 - p, 1.6)})`); } c.fillStyle = g; c.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), H); }
+function veil(c, left, w, solid, a) { // 邊緣壓暗：文字底下全暗，再慢慢淡掉
+  const e = left ? 0 : W, g = c.createLinearGradient(e, 0, left ? w : W - w, 0); g.addColorStop(0, `rgba(8,8,9,${a})`);
+  for (let i = 0; i <= 8; i++) { const p = i / 8; g.addColorStop(solid + (1 - solid) * p, `rgba(8,8,9,${a * (1 - p * p * (3 - 2 * p))})`); }
+  c.fillStyle = g; c.fillRect(left ? 0 : W - w, 0, w, H);
+}
 
 const STYLES = {
   // 1 石板：你的底圖＋單色字，沒有任何發光
@@ -184,24 +188,24 @@ const STYLES = {
   doc: {
     panel(k) {
       const c = k.c, w = 560, x = k.left ? 96 : W - w - 96;
-      k.base(() => { shade(c, k.left ? 0 : W, k.left ? 980 : W - 980, .94); put(c, plain(k.card.title), x, 150, s => F.sans(s, 400), '#ffffff', { size: 34, max: w }); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(x, 190, w, 1); });
-      column(k, x, 240, w, 700, { hf: F.sans, hs: 54, bf: s => F.sans(s, 400), hotf: F.sans, bs: 33, lh: 1.5, gap: 50, ic: 110 }, { hc: '#ffffff', bc: '#d2d4d6', hot: '#ffffff' });
+      k.base(() => { veil(c, k.left, 1080, .62, .9); put(c, plain(k.card.title), x, 150, s => F.sans(s, 400), '#ffffff', { size: 34, max: w }); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(x, 190, w, 1); });
+      column(k, x, 240, w, 700, { hf: F.sans, hs: 54, bf: s => F.sans(s, 400), hotf: F.sans, bs: 36, lh: 1.5, gap: 50, ic: 110 }, { hc: '#ffffff', bc: '#d8dadc', hot: '#ffffff' });
     },
     wide(k) {
-      const c = k.c;
-      k.base(() => { c.fillStyle = 'rgba(9,9,10,.86)'; c.fillRect(0, 0, W, H); put(c, plain(k.card.title), 160, 270, F.sans, '#ffffff', { size: 112, max: 1500 }); });
-      const n = k.card.items.length, m = { hf: F.sans, hs: 50, bf: s => F.sans(s, 400), hotf: F.sans, bs: 40, lh: 1.55, gap: 0, ic: 160 };
-      grid(k, 160, 440, W - 320, n > 3 ? 560 : 470, 80, m, { hc: '#ffffff', bc: '#a9abae', hot: '#ffffff', top: true });
-      if (n && n < 4) { const g = 80, cw = (W - 320 - g * (n - 1)) / n; k.base(() => { c.fillStyle = 'rgba(255,255,255,.45)'; for (let i = 0; i < n; i++) c.fillRect(160 + i * (cw + g), 410, cw, 1); }); }
+      const c = k.c, d = k.card.items.length < 4 ? 90 : 0; // 重點少時整組往下，放在畫面中間
+      k.base(() => { c.fillStyle = 'rgba(9,9,10,.86)'; c.fillRect(0, 0, W, H); put(c, plain(k.card.title), 160, 270 + d, F.sans, '#ffffff', { size: 112, max: 1500 }); });
+      const n = k.card.items.length, m = { hf: F.sans, hs: 50, bf: s => F.sans(s, 400), hotf: F.sans, bs: 42, lh: 1.55, gap: 0, ic: 160 };
+      grid(k, 160, 440 + d, W - 320, n > 3 ? 560 : 450, 80, m, { hc: '#ffffff', bc: '#b9bbbe', hot: '#ffffff', top: true });
+      if (n && n < 4) { const g = 80, cw = (W - 320 - g * (n - 1)) / n; k.base(() => { c.fillStyle = 'rgba(255,255,255,.45)'; for (let i = 0; i < n; i++) c.fillRect(160 + i * (cw + g), 410 + d, cw, 1); }); }
     },
     pop(k) {
-      const c = k.c, r = rows2(k); let y = H - 150 - (r.length - 1) * 100;
-      k.base(() => { const g = c.createLinearGradient(0, H, 0, 420); g.addColorStop(0, 'rgba(8,8,9,.88)'); g.addColorStop(1, 'rgba(8,8,9,0)'); c.fillStyle = g; c.fillRect(0, 420, W, H - 420);
+      const c = k.c, r = rows2(k); let y = H - 250 - (r.length - 1) * 100; // 底下留給字幕
+      k.base(() => { const g = c.createLinearGradient(0, H, 0, 300); g.addColorStop(0, 'rgba(8,8,9,.88)'); g.addColorStop(.45, 'rgba(8,8,9,.66)'); g.addColorStop(1, 'rgba(8,8,9,0)'); c.fillStyle = g; c.fillRect(0, 300, W, H - 300);
         r.forEach((t, i) => { put(c, t, 120, i ? y + 30 : y - 40, s => F.sans(s, i ? 400 : 900), i ? '#d0d2d4' : '#fff', { size: i ? 60 : 168, max: 1680 }); y += 80; }); });
     },
     bar(k) {
       const c = k.c, s = sub(k), y = H - 230;
-      k.base(() => shadowed(c, 18, () => { c.fillStyle = '#fff'; c.fillRect(110, y - 36, 3, s ? 118 : 72); put(c, plain(k.card.title), 140, y, F.sans, '#fff', { size: 58, max: 1400 }); if (s) put(c, s, 140, y + 60, z => F.sans(z, 400), '#e2e3e4', { size: 34, max: 1400 }); }));
+      k.base(() => { c.save(); c.translate(0, y + 20); c.scale(1, .3); const g = c.createRadialGradient(260, 0, 0, 260, 0, 900); g.addColorStop(0, 'rgba(8,8,9,.8)'); g.addColorStop(.5, 'rgba(8,8,9,.5)'); g.addColorStop(1, 'rgba(8,8,9,0)'); c.fillStyle = g; c.fillRect(0, -900, 1200, 1800); c.restore(); shadowed(c, 18, () => { c.fillStyle = '#fff'; c.fillRect(110, y - 36, 3, s ? 118 : 72); put(c, plain(k.card.title), 140, y, F.sans, '#fff', { size: 58, max: 1400 }); if (s) put(c, s, 140, y + 60, z => F.sans(z, 400), '#e2e3e4', { size: 36, max: 1400 }); }); });
     },
   },
 
@@ -287,7 +291,7 @@ async function drawCard(cv, card, opt) {
   if (own) for (const n of ['sans', 'serif', 'round']) F[n] = s => `900 ${s}px "${opt.popFont}", "Noto Sans TC", sans-serif`;
   const gate = (hit, fn) => { if (part === null || hit) { c.save(); fn(); c.restore(); } };
   try {
-    (STYLES[opt.look] || STYLES.stone)[card.style]({ c, card, bg: opt.bg, icons: opt.icons || [], left: opt.side === 'left',
+    (STYLES[opt.look] || STYLES.doc)[card.style]({ c, card, bg: opt.bg, icons: opt.icons || [], left: opt.side === 'left',
       base: fn => gate(part === 'bg', fn), item: (i, fn) => gate(part === i, fn) });
   } finally { if (own) Object.assign(F, keep); }
 }
