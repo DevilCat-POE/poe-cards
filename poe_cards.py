@@ -28,7 +28,7 @@ from pathlib import Path
 
 import memes
 
-VERSION = "0.8.1"
+VERSION = "0.8.2"
 APP = "poe-cards"
 PORT = int(os.environ.get("POE_CARDS_PORT", "47831"))
 BASE = Path(__file__).resolve().parent
@@ -107,6 +107,25 @@ def open_path(p):
         os.startfile(p)  # noqa
     else:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(p)])
+
+
+def refresh_shortcut():
+    """v0.8.2 換了圖示：把桌面上指向這個資料夾的舊捷徑改用新圖。只做一次，捷徑不在就算了。"""
+    flag = BASE / ".venv" / "icon2.flag"
+    if sys.platform != "win32" or flag.exists() or not flag.parent.is_dir():
+        return
+    ps = ("$w=New-Object -ComObject WScript.Shell;"
+          "Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk | ForEach-Object {"
+          "$s=$w.CreateShortcut($_.FullName);"
+          "if ($s.WorkingDirectory.TrimEnd('\\') -eq $env:SC_DIR -and $s.Arguments -like '*poe_cards.py*') {$s.IconLocation=$env:SC_DIR+'\\cards.ico';$s.Save()}};"
+          "exit 0")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
+                           env={**os.environ, "SC_DIR": str(BASE).rstrip("\\")}, capture_output=True, timeout=30, **NOWIN)
+        if r.returncode == 0:
+            flag.write_text("ok", encoding="ascii")
+    except (OSError, subprocess.SubprocessError):
+        pass  # 換圖示失敗不影響使用，下次開啟再試
 
 
 def open_window(url):
@@ -693,6 +712,7 @@ def main():
         raise RuntimeError(f"連接埠 {first} 附近都被占用，請重新開機再試一次")
     last_seen = time.time() + 40  # 給瀏覽器一點啟動時間
     threading.Thread(target=watch, daemon=True).start()
+    threading.Thread(target=refresh_shortcut, daemon=True).start()
     if window:
         open_window(f"http://127.0.0.1:{PORT}/")
     server.serve_forever()

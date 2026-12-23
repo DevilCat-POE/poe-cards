@@ -34,7 +34,7 @@ winget install -e --id Gyan.FFmpeg --accept-source-agreements --accept-package-a
 if exist ".venv\shortcut.flag" goto launch
 set "SC_DIR=%~dp0"
 set "SC_NAME=流亡黯道字卡工坊"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=$env:SC_DIR; $s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'), $env:SC_NAME + '.lnk')); $s.TargetPath=Join-Path $d '.venv\Scripts\pythonw.exe'; $s.Arguments='poe_cards.py'; $s.WorkingDirectory=$d; $s.IconLocation=Join-Path $d 'icon.ico'; $s.Save()" >nul 2>nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=$env:SC_DIR; $s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'), $env:SC_NAME + '.lnk')); $s.TargetPath=Join-Path $d '.venv\Scripts\pythonw.exe'; $s.Arguments='poe_cards.py'; $s.WorkingDirectory=$d; $s.IconLocation=Join-Path $d 'cards.ico'; $s.Save()" >nul 2>nul
 echo ok> ".venv\shortcut.flag"
 echo 已在桌面建立捷徑「流亡黯道字卡工坊」，之後可以直接點它開啟。
 
