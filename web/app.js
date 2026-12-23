@@ -396,7 +396,7 @@ async function wearSticker(k, name, i = 0) { // 把貼圖放到字卡上
 async function wearMeme(k, item) {
   const d = await infoOf(item.id), asp = d.w * d.box[2] / (d.h * d.box[3]); await img(d.thumb); let w, x, y;
   if (d.key && d.box[3] > .7 && (d.box[2] > .8 || d.box[2] > .4 && Math.abs(d.box[0] + d.box[2] / 2 - .5) < .06)) { w = W * d.box[2]; x = W * d.box[0]; y = H * d.box[1]; } // 彩帶、爆炸這種滿版的照原位置
-  else { w = Math.min(d.key ? 900 : 860, (d.key ? 640 : 520) * asp); const h = w / asp; x = 120; y = d.key && d.box[1] + d.box[3] > .97 ? H - h : 820 - h; } // 從畫面底部伸出來的貼齊下緣
+  else { w = Math.min(d.key ? 900 : 860, (d.key ? 640 : 520) * asp); const h = w / asp; x = d.key && d.box[0] < .02 ? 0 : 120; y = d.key && d.box[1] + d.box[3] > .97 ? H - h : 820 - h; } // 從畫面底部伸出來的貼齊下緣
   k.nm = item.name; k.images = [{ src: d.thumb, x: Math.round(x), y: Math.round(y), w: Math.round(w), r: 1 / asp, at: 0, meme: 1 }]; k.meme = { id: item.id, t0: 0, loop: false, vol: 1, in: 'pop', out: 'pop', sim: d.sim, key: d.key, box: d.box, dur: d.dur, audio: d.audio }; k.len = Math.round(Math.min(k.len || 6, d.dur) * 10) / 10; return true;
 }
 async function dress(k) { // 只有名字的貼圖、迷因卡，補上圖
@@ -428,7 +428,7 @@ async function showStk() {
       const x = stkTile(g, m.name, t === 'audio' ? () => takeSound(m) : t === 'image' ? async () => { const { src } = await api('meme-image', { id: m.id }), im = await img(src); await addFun(k => { const w = Math.min(700, im.width, 620 * im.width / im.height); k.images.push({ src, x: Math.round(960 - w / 2), y: Math.round(430 - w * im.height / im.width / 2), w: Math.round(w), r: im.height / im.width, mo: '', at: 0 }); }, 'stick', m.name); } : () => addFun(k => wearMeme(k, m), 'meme', m.name));
       if (t === 'audio') { const c = x.v.getContext('2d'); c.font = '64px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#c9a96b'; c.fillText('♪', 120, 100); x.d.firstChild.title = '放進我的音效'; continue; }
       if (t === 'image') { jobs.push(async () => { const im = await img((await api('meme-image', { id: m.id })).src); fitDraw(x.v, im, im.width, im.height); }); continue; }
-      let d = null; jobs.push(async () => { d = await infoOf(m.id); const im = await img(d.thumb); fitDraw(x.v, im, im.width, im.height); }); x.d.onmouseenter = () => { if (d) playTile(x.v, m.id, d); }; x.d.onmouseleave = async () => { if (hover) { stopHover(); const im = await img(d.thumb); fitDraw(x.v, im, im.width, im.height); } };
+      let d = null; jobs.push(async () => { d = await infoOf(m.id); const im = await img(d.thumb); fitDraw(x.v, im, im.width, im.height); }); let over = false; x.d.onmouseenter = guard4(async () => { over = true; d = d || await infoOf(m.id); if (over) playTile(x.v, m.id, d); }); x.d.onmouseleave = async () => { over = false; if (hover && d) { stopHover(); const im = await img(d.thumb); fitDraw(x.v, im, im.width, im.height); } };
       x.btn('▶', async () => playTile(x.v, m.id, d = d || await infoOf(m.id), true)); x.btn('只拿聲音', () => takeSound(m));
     }
   }
