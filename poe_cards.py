@@ -15,6 +15,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -23,13 +24,14 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 APP = "poe-cards"
 PORT = int(os.environ.get("POE_CARDS_PORT", "47831"))
 BASE = Path(__file__).resolve().parent
 WEB = BASE / "web"
 PROJECTS = BASE / "個人專案"
 SETTINGS = BASE / "使用者設定.json"
+FAVORITES = BASE / "個人最愛.json"
 TOKEN = secrets.token_urlsafe(24)
 WIN = os.name == "nt"
 NOWIN = {"creationflags": 0x08000000} if WIN else {}
@@ -38,6 +40,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 MAX_BODY = 64 * 1024 * 1024
 
 renders = {}          # id → {"proc", "tmp", "dst", "size"}
+sounds = {}           # id → 等著合進影片的 WAV
 viewers = 0           # 目前開著的視窗數
 last_seen = time.time()
 lock = threading.Lock()
@@ -111,6 +114,33 @@ def open_window(url):
     webbrowser.open(url)
 
 
+def place_file(tmp, dst):
+    """把做好的暫存檔換成正式檔名。舊檔正被達文西或播放器開著時 Windows 不給覆蓋：先等一下，再不行就換個檔名。"""
+    for _ in range(8):
+        try:
+            tmp.replace(dst)
+            return dst
+        except PermissionError:
+            time.sleep(.25)
+    for n in range(2, 100):
+        alt = dst.with_name(f"{dst.stem}_{n}{dst.suffix}")
+        if alt.exists():
+            continue
+        for _ in range(8):  # 剛寫好的檔案可能還在被防毒軟體掃描
+            try:
+                tmp.replace(alt)
+                return alt
+            except PermissionError:
+                time.sleep(.5)
+        break
+    return tmp  # 檔案本身是好的，留著原本的暫存檔名
+
+
+def saved(tmp, dst):
+    p = place_file(tmp, dst)
+    return {"path": str(p), "renamed": p.name if p != dst else ""}
+
+
 # ── 動態輸出 ────────────────────────────────────────────
 def render_start(q):
     ff = find_ffmpeg()
@@ -129,11 +159,13 @@ def render_start(q):
         codec = ["-vf", vf, "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", "-color_range", "tv", "-movflags", "+faststart"]
     else:
         codec = ["-vf", vf, "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "8", "-qscale:v", "9", "-vendor", "apl0"]
+    audio = sounds.pop(q.get("audio", ""), None)
+    snd = ["-i", str(audio), "-map", "0:v", "-map", "1:a", *(["-c:a", "aac", "-b:a", "256k"] if mp4 else ["-c:a", "pcm_s16le"])] if audio else []
     proc = subprocess.Popen(
-        [ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", *codec,
+        [ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", *snd, *codec,
          "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", str(tmp)],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **NOWIN)
-    renders[rid] = {"proc": proc, "tmp": tmp, "dst": dst, "size": w * h * 4}
+    renders[rid] = {"proc": proc, "tmp": tmp, "dst": dst, "size": w * h * 4, "audio": audio}
     return rid
 
 
@@ -146,13 +178,15 @@ def render_end(rid, cancel=False):
     except OSError:
         pass
     err = r["proc"].stderr.read().decode("utf-8", "replace")
-    if r["proc"].wait() != 0 or cancel:
+    code = r["proc"].wait()
+    if r["audio"]:
+        r["audio"].unlink(missing_ok=True)
+    if code != 0 or cancel:
         r["tmp"].unlink(missing_ok=True)
         if cancel:
-            return ""
+            return {"path": "", "renamed": ""}
         raise RuntimeError("轉檔失敗：" + (err.strip()[-300:] or "ffmpeg 沒有說明原因"))
-    r["tmp"].replace(r["dst"])
-    return str(r["dst"])
+    return saved(r["tmp"], r["dst"])
 
 
 # ── API ────────────────────────────────────────────────
@@ -196,8 +230,24 @@ def api_png(q, body):
     if not body.startswith(b"\x89PNG"):
         raise ValueError("不是 PNG")
     dst = out_dir(q["project"]) / (safe_name(q["name"]) + ".png")
-    dst.write_bytes(body)
-    return {"path": str(dst)}
+    tmp = dst.with_name(f"_存檔中_{secrets.token_hex(4)}.png")
+    tmp.write_bytes(body)
+    return saved(tmp, dst)
+
+
+def api_sound(q, body):  # 先收音效，開始轉檔時再一起合進影片
+    if body[:4] != b"RIFF":
+        raise ValueError("不是 WAV")
+    f = Path(tempfile.gettempdir()) / f"poe-cards-{secrets.token_hex(8)}.wav"
+    f.write_bytes(body)
+    sid = secrets.token_hex(8)
+    sounds[sid] = f
+    return {"id": sid}
+
+
+def api_fav_save(q, body):
+    write_json(FAVORITES, json.loads(body))
+    return {}
 
 
 def api_frame(q, body):
@@ -239,10 +289,10 @@ def api_restart(q, body):
 
 API = {
     "state": api_state, "settings": api_settings, "project-load": api_project_load, "project-save": api_project_save,
-    "png": api_png, "frame": api_frame, "restart": api_restart,
+    "png": api_png, "sound": api_sound, "fav-load": lambda q, b: read_json(FAVORITES, {}), "fav-save": api_fav_save, "frame": api_frame, "restart": api_restart,
     "render-start": lambda q, b: {"id": render_start(q)},
-    "render-end": lambda q, b: {"path": render_end(q["id"])},
-    "render-cancel": lambda q, b: {"path": render_end(q["id"], cancel=True)},
+    "render-end": lambda q, b: render_end(q["id"]),
+    "render-cancel": lambda q, b: render_end(q["id"], cancel=True),
     "open-folder": lambda q, b: open_path(out_dir(q["project"])) or {},
     "update-check": api_update_check, "update-apply": api_update_apply,
 }

@@ -16,6 +16,10 @@ async function makeAnim(card, opt) { // opt: drawCard 的選項 + dur, moveIn, m
   const A = { left: opt.side === 'left', speed: opt.speed || .4, blur: opt.blur, flicker: opt.flicker, focus: { panel: [opt.side === 'left' ? 310 : 1610, 540], bar: [420, 900] }[card.style] || [960, 540], base: await layer(split ? 'bg' : null), items: [], images: opt.images || [],
     in: !opt.moveIn || opt.moveIn === 'auto' ? auto : opt.moveIn, out: !opt.moveOut || opt.moveOut === 'auto' ? auto : opt.moveOut };
   if (split) for (let i = 0; i < card.items.length; i++) A.items.push(await layer(i));
+  A.look = look; A.autoIn = !opt.moveIn || opt.moveIn === 'auto'; A.autoOut = !opt.moveOut || opt.moveOut === 'auto'; const sig = card.style !== 'image' && SIGNATURE[look]; if (sig) { if (A.autoIn) A.in = sig[0]; if (A.autoOut) A.out = sig[1]; }
+  A.accent = ACCENT[look] || '#ffffff'; if (FX[A.in] || FX[A.out]) A.box = boxOf([A.base, ...A.items, ...A.images.map(m => { const v = newCanvas(VW, VH); v.getContext('2d').drawImage(m.img, m.x, m.y, m.w, m.w * m.img.height / m.img.width); return v; })]);
+  if (VEILS.includes(look) && card.style !== 'wide' && A.box) A.core = boxOf([A.base, ...A.items], 236);
+  A.itemAt = i => (A.in === 'none' ? 0 : A.speed * .7) + i * STEP;
   if (FX[A.in] || FX[A.out]) A.speed *= 1.6; // 特效要多一點時間才看得清楚
   A.dur = Math.max(opt.dur, A.speed * 2 + A.items.length * STEP + 1); // 重點多時至少留時間讀完
   if (opt.sweep && !split && card.style !== 'image') A.tmp = newCanvas(VW, VH);
@@ -72,13 +76,17 @@ function drawSharp(c, A, t) {
   if (!fx && !mid || t < 0 || t > A.dur) return drawPlain(c, A, t);
   const [v, x] = tmpCv('T'); drawPlain(x, A, t, true);
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, VW, VH); c.save();
-  if (fx) fx(c, v, clamp(raw), ease(raw), f, A); else { const [s, z] = tmpCv('s'); slices(z, v, .22, f, 300); rgbSplit(c, s, 9); }
+  const mv = leaving ? A.out : A.in;
+  if (fx && A.core && BOXED.includes(mv)) {
+    const [bx, by, bw, bh] = A.core, [u, z] = tmpCv('core'); c.save(); c.beginPath(); c.rect(0, 0, VW, VH); c.rect(bx, by, bw, bh); c.clip('evenodd'); c.globalAlpha = ease(raw); c.drawImage(v, 0, 0); c.restore();
+    z.drawImage(v, bx, by, bw, bh, bx, by, bw, bh); fx(c, u, clamp(raw), ease(raw), f, { ...A, box: A.core, focus: [bx + bw / 2, by + bh / 2] });
+  } else if (fx) fx(c, v, clamp(raw), ease(raw), f, A); else { const [s, z] = tmpCv('s'); slices(z, v, .22, f, 300); rgbSplit(c, s, 9); }
   c.restore();
 }
 function drawPlain(c, A, t, still) {
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, VW, VH);
   if (t < 0 || t > A.dur) return;
-  const leaving = t > A.dur - A.speed, raw = leaving ? (A.dur - t) / A.speed : t / A.speed, move = still ? 'none' : leaving ? A.out : A.in, q = move === 'none' ? 1 : ease(raw), t0 = A.in === 'none' ? 0 : A.speed * .7;
+  const leaving = t > A.dur - A.speed, raw = leaving ? (A.dur - t) / A.speed : t / A.speed, move = still ? 'none' : leaving ? A.out : A.in, q = move === 'none' ? 1 : ease(raw), t0 = A.itemAt(0);
   c.save(); place(c, move, q, A);
   const ga = c.globalAlpha; c.drawImage(A.base, 0, 0);
   A.items.forEach((v, i) => { const p = ease((t - t0 - i * STEP) / .4); if (p > 0) { c.globalAlpha = ga * p; c.drawImage(v, 0, (1 - p) * 22); } });

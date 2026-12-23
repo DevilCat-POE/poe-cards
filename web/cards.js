@@ -90,7 +90,7 @@ function drawRun(c, q, x, y, size, color) { // 畫一段同樣式的字；c.font
   if (q.line) c.fillRect(x, y + size * .56, q.w, Math.max(2, size * .07));
 }
 function put(c, s, x, y, font, color, o = {}) { // y = 文字中線；回傳寬度
-  if (o.paper && !paperLook) { paperLook = true; try { return put(c, s, x, y, font, color, o); } finally { paperLook = false; } } // 這塊底是淺色
+  if (o.paper !== undefined && o.paper !== paperLook) { const was = paperLook; paperLook = o.paper; try { return put(c, s, x, y, font, color, o); } finally { paperLook = was; } } // 這塊底的深淺跟整張不同
   let size = o.size; const qs = runs(chars(s)), set = q => { c.font = q.bold ? heavier(font(size)) : font(size); };
   const measure = () => { let w = 0; for (const q of qs) { set(q); q.x = w; q.w = c.measureText(q.t).width; w += q.w; } return w; };
   if (o.track) c.letterSpacing = o.track * size + 'px';

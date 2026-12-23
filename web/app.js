@@ -1,7 +1,8 @@
 const $ = i => document.getElementById(i), right = $('right');
-const FIELDS = ['look', 'side', 'dur', 'fps', 'popfont', 'moveIn', 'moveOut', 'speed', 'blur', 'format']; // 跟著專案存
+const FIELDS = ['look', 'side', 'dur', 'fps', 'popfont', 'moveIn', 'moveOut', 'speed', 'blur', 'format', 'sfx', 'vol']; // 跟著專案存
 const TAG_OF = Object.fromEntries(Object.entries(TAGS).map(([a, b]) => [b, a]));
 let cards = [], sel = 0, selIm = null, customBg = '', viewBg = '', bgImg, bgUrl, headImg, run = 0, timer, saver, target, busy = false, stop = false, playing = 0, loaded = false, seq = 0;
+let fav = { looks: [], moves: [], cards: [] }, snd = { in: null, out: null }; // 我的最愛（所有專案共用）；自訂音檔（跟著專案）
 
 function tell(s, bad) { $('msg').textContent = s; $('msg').className = bad ? 'bad' : ''; }
 async function api(name, q = {}, body = '') {
@@ -26,7 +27,7 @@ async function shrink(file, w, h, cover) { // 縮到需要的大小再存進專�
 }
 
 // ── 字卡資料：每張 { id, style, look, text, icons, images } ──
-const newCard = (style, text, o = {}) => ({ id: ++seq, style, look: '', text, icons: [], images: [], ...o });
+const newCard = (style, text, o = {}) => ({ id: ++seq, style, look: '', moveIn: '', moveOut: '', text, icons: [], images: [], ...o });
 const clean = t => t.replace(/\n\s*\n+/g, '\n').trim();
 const parsed = k => ({ ...(parseCards(`[${TAG_OF[k.style]}] ${clean(k.text) || (k.style === 'image' ? '圖片' : ' ')}`, k.style)[0] || { title: '', lines: [], items: [] }), style: k.style, look: k.look });
 const titleOf = k => plain(clean(k.text).split('\n')[0] || '') || NAMES[k.style];
@@ -37,19 +38,25 @@ const canIcon = k => k.style === 'panel' || k.style === 'wide';
 async function options(k) {
   const src = customBg || BG; if (src !== bgUrl) { bgImg = await loadImg(src); bgUrl = src; } headImg = headImg || await loadImg(HEAD);
   return { bg: bgImg, head: headImg, look: $('look').value, popFont: $('popfont').value.trim().replace(/["\\]/g, ''), side: $('side').value, sweep: $('sweep').checked, flicker: $('flicker').checked,
-    dur: Math.max(2, Math.min(20, +$('dur').value || 5)), moveIn: $('moveIn').value, moveOut: $('moveOut').value, speed: +$('speed').value, blur: +$('blur').value,
+    dur: Math.max(2, Math.min(20, +$('dur').value || 5)), moveIn: k.moveIn || $('moveIn').value, moveOut: k.moveOut || $('moveOut').value, speed: +$('speed').value, blur: +$('blur').value,
     icons: canIcon(k) ? await Promise.all(k.icons.map(img)) : [], images: await Promise.all(k.images.map(async m => ({ ...m, img: await img(m.src) }))) };
 }
 
 // ── 預覽 ──
 function figure(k) {
   const f = document.createElement('figure'); f.dataset.id = k.id;
-  f.innerHTML = '<div class="view"><canvas></canvas></div><figcaption><span></span><button class="pv">播放</button><button class="ad">放圖片</button><button class="ic">重點圖示</button><button class="zm">放大</button><button class="sv">存 PNG</button><button class="mv">存影片</button><div class="imbar" hidden></div></figcaption>';
+  f.innerHTML = '<div class="view"><canvas></canvas></div><figcaption><span></span><button class="pv">播放</button><button class="ad">放圖片</button><button class="ic">重點圖示</button><button class="zm">放大</button><button class="fv" aria-pressed="false">收藏</button><button class="sv">存 PNG</button><button class="mv">存影片</button><div class="imbar" hidden></div></figcaption>';
   const card = () => cards.find(c => c.id === k.id), on = (c, fn) => f.querySelector(c).onclick = guard(fn);
   f.addEventListener('pointerdown', () => select(cards.indexOf(card())), true);
   on('.pv', () => play(card())); on('.sv', () => batch([card()], 'png')); on('.mv', () => batch([card()], 'video'));
   on('.ad', () => { target = { card: card() }; $('pick').click(); });
   on('.ic', () => { const c = card(); if (c.icons.length) { c.icons = []; changed(); } else { target = { card: c, icon: true }; $('pick').click(); } });
+  on('.fv', async () => {
+    const c = card(), same = fav.cards.findIndex(x => x.text === c.text && x.style === c.style && x.look === (c.look || $('look').value));
+    if (same >= 0) { fav.cards.splice(same, 1); tell('已從「我的字卡」移除。'); }
+    else { fav.cards.unshift({ style: c.style, text: c.text, look: c.look || $('look').value, moveIn: c.moveIn || $('moveIn').value, moveOut: c.moveOut || $('moveOut').value, icons: c.icons, images: c.images.map(m => ({ ...m })) }); tell('已收藏「' + titleOf(c) + '」，在右下角「我的字卡」就能拿來用。'); }
+    favMarks(); await saveFav();
+  });
   on('.zm', () => { const b = f.classList.toggle('big'); f.querySelector('.zm').textContent = b ? '縮小' : '放大'; f.scrollIntoView({ block: 'nearest' }); });
   f.querySelector('.view').addEventListener('pointerdown', e => { if (!e.target.closest('.im') && selIm) { selIm = null; overlay(card()); } });
   f.ondragover = e => { e.preventDefault(); f.classList.add('drop'); }; f.ondragleave = () => f.classList.remove('drop');
@@ -58,7 +65,7 @@ function figure(k) {
 }
 const figOf = k => right.querySelector(`[data-id="${k.id}"]`);
 async function render() {
-  const me = ++run; playing++;
+  const me = ++run; playing++; hush();
   for (const f of [...right.children]) if (!cards.some(k => k.id == f.dataset.id)) f.remove();
   cards.forEach((k, i) => { const f = figOf(k) || figure(k); if (right.children[i] !== f) right.insertBefore(f, right.children[i] || null); });
   mark();
@@ -69,7 +76,10 @@ async function render() {
     f.querySelector('canvas').replaceWith(cv); f.querySelector('span').textContent = `${cards.indexOf(k) + 1}　${NAMES[k.style]}　${titleOf(k)}`;
     const b = f.querySelector('.ic'); b.hidden = !canIcon(k); b.textContent = k.icons.length ? '移除重點圖示' : '重點圖示'; overlay(k);
   }
+  favMarks();
 }
+const favMarks = () => cards.forEach(c => { const b = figOf(c)?.querySelector('.fv'); if (b) { const on = fav.cards.some(x => x.text === c.text && x.style === c.style && x.look === (c.look || $('look').value)); b.setAttribute('aria-pressed', on); b.textContent = on ? '已收藏' : '收藏'; } });
+const saveFav = () => api('fav-save', {}, JSON.stringify(fav));
 const mark = () => { for (const f of right.children) f.classList.toggle('on', !!cards[sel] && f.dataset.id == cards[sel].id); };
 const queueSave = () => { if (loaded) { clearTimeout(saver); saver = setTimeout(guard(save), 900); } };
 function changed() { clearTimeout(timer); timer = setTimeout(guard(render), 180); queueSave(); }
@@ -121,8 +131,8 @@ document.addEventListener('paste', e => { const l = [...e.clipboardData.files].f
 const TIPS = { panel: '第一行是標題，下面一行一個重點，寫成「重點：說明」。', wide: '第一行是標題，下面一行一個重點，寫成「重點：說明」。', pop: '第一行是大字，第二行可以不寫。', bar: '第一行是標題，第二行可以不寫。', image: '這張只會出現圖片，文字只用來當檔名。按預覽下面的「放圖片」。' };
 function select(i, force) {
   i = Math.max(0, Math.min(cards.length - 1, i)); if (i === sel && !force) return; if (selIm && !cards[i]?.images.includes(selIm)) { const old = cards.find(k => k.images.includes(selIm)); selIm = null; if (old) overlay(old); }
-  sel = i; const k = cards[i]; ['kind', 'cardLook', 'text', 'mvUp', 'mvDown', 'dup', 'del'].forEach(x => $(x).disabled = !k); mark();
-  $('edTitle').textContent = k ? `編輯第 ${i + 1} 張` : '還沒有字卡'; $('text').value = k ? k.text : ''; if (k) { $('kind').value = k.style; $('cardLook').value = k.look; } $('tip').textContent = k ? TIPS[k.style] : '按右下角新增一張。'; paint();
+  sel = i; const k = cards[i]; ['kind', 'cardLook', 'cardIn', 'cardOut', 'text', 'mvUp', 'mvDown', 'dup', 'del'].forEach(x => $(x).disabled = !k); mark();
+  $('edTitle').textContent = k ? `編輯第 ${i + 1} 張` : '還沒有字卡'; $('text').value = k ? k.text : ''; if (k) { $('kind').value = k.style; $('cardLook').value = k.look; $('cardIn').value = k.moveIn; $('cardOut').value = k.moveOut; } $('tip').textContent = k ? TIPS[k.style] : '按右下角新增一張。'; paint();
 }
 function paint() { // 文字框後面那層：把樣式直接畫出來，標記符號變淡
   const h = $('hl'), t = $('text').value; h.replaceChildren(); let at = 0; const dimmed = s => { if (s) { const i = document.createElement('i'); i.textContent = s; h.append(i); } };
@@ -155,23 +165,79 @@ $('tools').addEventListener('pointerdown', e => { if (e.target.closest('button')
 document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => format(b.dataset.f)); $('anyColor').onchange = e => format('color', e.target.value);
 
 const fill = (id, map, first) => { if (first) $(id).add(new Option(first, '')); for (const [v, t] of Object.entries(map)) $(id).add(new Option(t, v)); };
-const ORDER = ['doc', 'stone', 'occult', 'item', 'ink', 'phantom', 'punk', 'cyber', 'comic', 'arena', 'hud', 'sumi', 'tarot', 'wanted', 'news', 'vhs', 'pixel', 'blueprint', 'tape', 'cat'], LOOKS = Object.fromEntries(ORDER.map(k => [k, STYLE_NAMES[k]]));
-fill('kind', NAMES); fill('look', LOOKS); fill('cardLook', LOOKS, '跟整支影片一樣'); const fillMoves = (id, names) => { for (const [g, list] of Object.entries(MOVE_GROUPS)) { const o = document.createElement('optgroup'); o.label = g; list.forEach(v => o.append(new Option(names[v], v))); $(id).append(o); } };
-fillMoves('moveIn', MOVES); fillMoves('moveOut', { ...MOVES, left: '往左邊滑', right: '往右邊滑', up: '往下滑', down: '往上滑', grow: '縮小', punch: '放大淡出', wipe: '橫向收起', none: '直接消失', crt: '電視關機', split: '上下分開', blinds: '百葉窗收起', iris: '圓形收起', slam: '震動放大', spin: '旋轉甩出', stretch: '壓扁彈出' });
+const ORDER = ['doc', 'stone', 'glass', 'swiss', 'occult', 'item', 'ink', 'grace', 'souls', 'joker', 'under', 'cabin', 'phantom', 'punk', 'cyber', 'brutal', 'chrome', 'neon', 'comic', 'arena', 'hud', 'chat', 'receipt', 'sumi', 'tarot', 'wanted', 'news', 'vhs', 'pixel', 'blueprint', 'tape', 'cat'], LOOKS = Object.fromEntries(ORDER.map(k => [k, STYLE_NAMES[k]]));
+const OUT_NAMES = { ...MOVES, left: '往左邊滑', right: '往右邊滑', up: '往下滑', down: '往上滑', grow: '縮小', punch: '放大淡出', wipe: '橫向收起', none: '直接消失', crt: '電視關機', split: '上下分開', blinds: '百葉窗收起', iris: '圓形收起', slam: '震動放大', spin: '旋轉甩出', stretch: '壓扁彈出', soft: '柔滑淡去', mask: '遮罩收起', focus: '失焦', zoomblur: '鏡頭拉遠', whip: '甩鏡離開', shatter: '碎裂飛散', echo: '殘影滑出' };
+const kinds = l => l.filter((v, i) => l.indexOf(v) === i), group = (sel, label, list, names) => { if (!list.length) return; const o = document.createElement('optgroup'); o.label = label; list.forEach(v => o.append(new Option(names[v], v))); sel.append(o); };
+function fillPickers() { // 最愛排最前面，收藏變動時重排
+  for (const [id, first] of [['look', ''], ['cardLook', '跟整支影片一樣']]) { const e = $(id), v = e.value; e.replaceChildren(); if (first) e.add(new Option(first, '')); const f = fav.looks.filter(n => LOOKS[n]); group(e, '♥ 我的最愛', f, LOOKS); group(e, '全部風格', ORDER.filter(n => !f.includes(n)), LOOKS); e.value = v || (first ? '' : 'doc'); }
+  for (const [id, first, names] of [['moveIn', '', MOVES], ['moveOut', '', OUT_NAMES], ['cardIn', '跟整支影片一樣', MOVES], ['cardOut', '跟整支影片一樣', OUT_NAMES]]) { const e = $(id), v = e.value; e.replaceChildren(); if (first) e.add(new Option(first, '')); const f = fav.moves.filter(n => MOVES[n]); group(e, '♥ 我的最愛', f, names); for (const [g, l] of Object.entries(MOVE_GROUPS)) group(e, g, l.filter(n => !f.includes(n)), names); e.value = v || (first ? '' : 'auto'); }
+}
+fill('kind', NAMES); fillPickers();
+$('cardIn').onchange = e => { cards[sel].moveIn = e.target.value; queueSave(); }; $('cardOut').onchange = e => { cards[sel].moveOut = e.target.value; queueSave(); };
 $('kind').onchange = e => { cards[sel].style = e.target.value; select(sel, true); changed(); }; $('cardLook').onchange = e => { cards[sel].look = e.target.value; changed(); };
 const SAMPLE = { panel: '標題\n重點：說明\n重點：說明', wide: '標題\n重點一：說明\n重點二：說明\n重點三：說明', pop: '大字第一行\n第二行', bar: '段落標題\n補充一句', image: '圖片' };
 $('add').append('新增：'); for (const s of Object.keys(NAMES)) { const b = document.createElement('button'); b.textContent = '＋' + NAMES[s]; b.onclick = guard(async () => { cards.splice(sel + 1, 0, newCard(s, SAMPLE[s])); select(Math.min(sel + 1, cards.length - 1), true); await render(); queueSave(); figOf(cards[sel]).scrollIntoView({ block: 'nearest' }); $('text').focus(); $('text').select(); }); $('add').append(b); }
-// ── 看圖挑風格 ──
-let galRun = 0;
-$('galOpen').onclick = guard(async () => {
-  const k = cards[sel] || newCard('pop', SAMPLE.pop), me = ++galRun, o = await options(k), c = { ...parsed(k), look: '' }, v = newCanvas(W, H); $('galGrid').replaceChildren(); $('gal').showModal();
-  for (const n of ORDER) {
-    const b = document.createElement('button'), t = newCanvas(480, 270); b.append(t, LOOKS[n]); b.setAttribute('aria-pressed', (k.look || $('look').value) === n); if (viewBg) t.style.backgroundImage = `url("${viewBg}")`;
-    b.onclick = () => { if (document.querySelector('[name=galTo]:checked').value === 'one' && cards[sel]) { cards[sel].look = n; } else { $('look').value = n; cards.forEach(q => q.look = ''); } if (cards[sel]) $('cardLook').value = cards[sel].look; $('gal').close(); changed(); };
-    $('galGrid').append(b); await drawCard(v, c, { ...o, look: n, images: [] }); if (me !== galRun) return; t.getContext('2d').drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
+// ── 挑選畫面：風格、轉場、我的字卡 ──
+let pickRun = 0;
+function tile(grid, kind, id, name, on) { // 一格：圖＋名稱，右上角愛心
+  const d = document.createElement('div'), b = document.createElement('button'), h = document.createElement('button'), t = newCanvas(480, 270); d.className = 'tile'; b.append(t, name); b.setAttribute('aria-pressed', on); if (viewBg) t.style.backgroundImage = `url("${viewBg}")`;
+  if (kind) { h.className = 'heart'; const show = () => { const f = fav[kind].includes(id); h.textContent = f ? '♥' : '♡'; h.setAttribute('aria-pressed', f); h.ariaLabel = (f ? '取消收藏' : '收藏') + name; }; show(); h.onclick = guard(async () => { fav[kind] = fav[kind].includes(id) ? fav[kind].filter(x => x !== id) : [...fav[kind], id]; show(); fillPickers(); await saveFav(); }); d.append(b, h); } else d.append(b);
+  grid.append(d); return { d, b, t, x: t.getContext('2d') };
+}
+const favFirst = (list, kind, only) => only ? list.filter(n => fav[kind].includes(n)) : kinds([...fav[kind].filter(n => list.includes(n)), ...list]);
+const emptyNote = (grid, s) => { const p = document.createElement('p'); p.className = 'tip'; p.style.gridColumn = '1/-1'; p.textContent = s; grid.append(p); };
+async function showLooks() {
+  const k = cards[sel] || newCard('pop', SAMPLE.pop), me = ++pickRun, o = await options(k), c = { ...parsed(k), look: '' }, v = newCanvas(W, H), g = $('galGrid'); g.replaceChildren(); if (!$('gal').open) $('gal').showModal();
+  const list = favFirst(ORDER, 'looks', $('gal').querySelector('.favOnly').checked); if (!list.length) return emptyNote(g, '還沒有收藏。取消勾選，再點喜歡的風格右上角的愛心。');
+  for (const n of list) {
+    const q = tile(g, 'looks', n, LOOKS[n], (k.look || $('look').value) === n);
+    q.b.onclick = () => { if (document.querySelector('[name=galTo]:checked').value === 'one' && cards[sel]) cards[sel].look = n; else { $('look').value = n; cards.forEach(z => z.look = ''); } if (cards[sel]) $('cardLook').value = cards[sel].look; $('gal').close(); changed(); };
+    await drawCard(v, c, { ...o, look: n, images: [] }); if (me !== pickRun) return; q.x.drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
   }
+}
+async function showMoves() { // 每格先畫轉場進行到一半的樣子，滑鼠移上去就動
+  const k = cards[sel] || newCard('pop', SAMPLE.pop), me = ++pickRun, o = await options(k), p = parsed(k), v = newCanvas(VW, VH), c = v.getContext('2d'), g = $('mvGrid'), only = $('mvs').querySelector('.favOnly').checked; g.replaceChildren(); if (!$('mvs').open) $('mvs').showModal(); let live = 0;
+  const groups = only ? { '♥ 我的最愛': fav.moves } : { ...(fav.moves.length ? { '♥ 我的最愛': fav.moves } : {}), ...MOVE_GROUPS }; if (only && !fav.moves.length) return emptyNote(g, '還沒有收藏。取消勾選，再點喜歡的轉場右上角的愛心。');
+  const base = await makeAnim(p, { ...o, dur: 2, moveIn: 'glitch', moveOut: 'glitch' }), plain0 = base.speed / 1.6, autos = await makeAnim(p, { ...o, dur: 2, moveIn: 'auto', moveOut: 'auto' });
+  for (const [name, list] of Object.entries(groups)) {
+    const h = document.createElement('h3'); h.textContent = name; g.append(h);
+    for (const n of list) {
+      if (me !== pickRun) return; const A = n === 'auto' ? autos : { ...base, in: n, out: n, autoIn: false, autoOut: false, speed: FX[n] ? base.speed : plain0 }, q = tile(g, 'moves', n, MOVES[n], (k.moveIn || $('moveIn').value) === n);
+      A.dur = Math.max(1.9, A.speed * 2 + A.items.length * STEP + .7); const show = t => { drawFrame(c, A, t); q.x.clearRect(0, 0, 480, 270); q.x.drawImage(v, 0, 0, 480, 270); };
+      show(A.speed * .4);
+      q.b.onpointerenter = q.b.onfocus = () => { const id = ++live, t0 = performance.now(); const step = now => { if (id !== live || me !== pickRun) return; show((Math.max(0, now - t0) / 1000) % (A.dur + .25)); requestAnimationFrame(step); }; requestAnimationFrame(step); }; q.b.onpointerleave = q.b.onblur = () => { live++; show(A.speed * .4); };
+      q.b.onclick = guard(async () => { const w = $('mvWhen').value, one = $('mvTo').value === 'one' && cards[sel]; for (const [side, field, own] of [['in', 'moveIn', 'cardIn'], ['out', 'moveOut', 'cardOut']]) if (w === 'both' || w === side) { if (one) { cards[sel][field] = n; $(own).value = n; } else { $(field).value = n; cards.forEach(z => z[field] = ''); $(own).value = ''; } } queueSave(); g.querySelectorAll('.tile>button:first-child').forEach(z => z.setAttribute('aria-pressed', z === q.b)); playSound(await soundFor(A)); });
+      await new Promise(r => setTimeout(r));
+    }
+  }
+}
+async function showFavs() {
+  const g = $('favGrid'), me = ++pickRun, v = newCanvas(W, H); g.replaceChildren(); if (!$('favs').open) $('favs').showModal(); if (!fav.cards.length) return emptyNote(g, '還沒有收藏的字卡。在預覽下面按「收藏」就會出現在這裡。');
+  for (const f of [...fav.cards]) {
+    const k = newCard(f.style, f.text, { ...f }), q = tile(g, null, '', titleOf(k), false), x = document.createElement('button'); x.className = 'heart'; x.textContent = '✕'; x.ariaLabel = '從我的字卡移除'; x.onclick = guard(async () => { fav.cards = fav.cards.filter(z => z !== f); q.d.remove(); favMarks(); await saveFav(); }); q.d.append(x);
+    q.b.onclick = guard(async () => { cards.splice(sel + 1, 0, newCard(f.style, f.text, { look: f.look, moveIn: f.moveIn, moveOut: f.moveOut, icons: [...f.icons], images: f.images.map(m => ({ ...m })) })); select(Math.min(sel + 1, cards.length - 1), true); $('favs').close(); await render(); queueSave(); figOf(cards[sel]).scrollIntoView({ block: 'nearest' }); });
+    await drawCard(v, parsed(k), await options(k)); if (me !== pickRun) return; q.x.drawImage(v, 0, 0, 480, 270); await new Promise(r => setTimeout(r));
+  }
+}
+$('galOpen').onclick = guard(showLooks); $('mvOpen').onclick = guard(showMoves); $('gal').querySelector('.favOnly').onchange = guard(showLooks); $('mvs').querySelector('.favOnly').onchange = guard(showMoves);
+$('galClose').onclick = () => $('gal').close(); $('mvClose').onclick = () => $('mvs').close(); $('favClose').onclick = () => $('favs').close(); for (const d of ['gal', 'mvs', 'favs']) $(d).onclose = () => pickRun++;
+{ const b = document.createElement('button'); b.textContent = '♥ 我的字卡'; b.id = 'favOpen'; b.onclick = guard(showFavs); $('add').append(b); }
+
+// ── 音效 ──
+let speaker, nowSound; const decoded = new Map();
+async function clip(s) { if (!s) return null; if (!decoded.has(s.data)) decoded.set(s.data, await new OfflineAudioContext(2, 1, SR).decodeAudioData(await (await fetch(s.data)).arrayBuffer())); return decoded.get(s.data); }
+async function soundFor(A) { return $('sfx').value === 'off' ? null : renderSfx(A, { items: $('sfxItems').checked, volume: +$('vol').value, inBuf: await clip(snd.in), outBuf: await clip(snd.out) }); }
+function hush() { try { nowSound?.stop(); } catch {} nowSound = null; }
+function playSound(b) { hush(); if (!b) return; speaker = speaker || new AudioContext({ sampleRate: SR }); speaker.resume(); nowSound = speaker.createBufferSource(); nowSound.buffer = b; nowSound.connect(speaker.destination); nowSound.start(); }
+const showSnd = () => { for (const [id, side, n] of [['sndIn', 'in', '進場'], ['sndOut', 'out', '退場']]) $(id).textContent = snd[side] ? `移除${n}音檔：${snd[side].name.slice(0, 12)}` : `${n}換成自己的音檔`; };
+let sndSide; for (const [id, side] of [['sndIn', 'in'], ['sndOut', 'out']]) $(id).onclick = () => { if (snd[side]) { snd[side] = null; showSnd(); queueSave(); } else { sndSide = side; $('sndFile').click(); } };
+$('sndFile').onchange = guard(async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 8e6) throw new Error('音檔太大，請選 8 MB 以下的短音效。');
+  const s = { name: f.name, data: await new Promise((ok, no) => { const q = new FileReader(); q.onload = () => ok(q.result); q.onerror = no; q.readAsDataURL(f); }) }; try { await clip(s); } catch { throw new Error('這個音檔讀不到，換 WAV 或 MP3 試試。'); }
+  snd[sndSide] = s; showSnd(); queueSave(); tell('音檔換好了，按「播放」試聽。');
 });
-$('galClose').onclick = () => $('gal').close(); $('gal').onclose = () => galRun++;
+$('sfxItems').onchange = queueSave;
+
 const move = d => { const j = sel + d; if (j < 0 || j >= cards.length) return; [cards[sel], cards[j]] = [cards[j], cards[sel]]; select(j, true); changed(); };
 $('mvUp').onclick = () => move(-1); $('mvDown').onclick = () => move(1);
 $('dup').onclick = () => { const k = cards[sel]; cards.splice(sel + 1, 0, { ...k, id: ++seq, icons: [...k.icons], images: k.images.map(m => ({ ...m })) }); select(sel + 1, true); changed(); };
@@ -182,8 +248,8 @@ $('bulkOk').onclick = () => { const old = [...cards]; cards = fromText($('bulkTe
 
 async function play(k) {
   if (busy) return; clearTimeout(timer); await render(); const me = playing, f = figOf(k), A = await makeAnim(parsed(k), await options(k)), v = newCanvas(VW, VH), c = v.getContext('2d');
-  if (me !== playing) return;
-  f.classList.add('playing'); f.querySelector('canvas').replaceWith(v); const t0 = performance.now();
+  const sound = await soundFor(A); if (me !== playing) return;
+  f.classList.add('playing'); f.querySelector('canvas').replaceWith(v); playSound(sound); const t0 = performance.now();
   const step = now => { if (me !== playing) return; const t = Math.max(0, now - t0) / 1000; if (t >= A.dur) return guard(render)(); drawFrame(c, A, t); requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
@@ -195,23 +261,25 @@ const fname = k => String(cards.indexOf(k) + 1).padStart(2, '0') + '_' + titleOf
 async function batch(list, kind) {
   if (busy) return; if (!list.length) return tell('先新增一張字卡。', true);
   if (kind === 'video' && $('format').value === 'view' && !viewBg) return tell('先在「更多設定」按「換預覽背景」選一張圖。', true);
-  clearTimeout(timer); await render(); busy = true; stop = false; const P = project(), t0 = Date.now(); let done = 0, path = '';
+  clearTimeout(timer); await render(); busy = true; stop = false; const P = project(), t0 = Date.now(); let done = 0, last = {}; const renamed = [];
   const lockUi = b => { document.querySelectorAll('#allMov,#allPng,.sv,.mv,.pv,#updGo').forEach(x => x.disabled = b); $('bar').hidden = $('stop').hidden = !b; };
   lockUi(true);
   try {
     for (const k of list) {
       const o = await options(k), at = p => { $('bar').value = (done + p) / list.length; }; tell(`輸出 ${done + 1}／${list.length}：${titleOf(k)}`); at(0);
-      if (kind === 'png') { const v = newCanvas(1, 1); await drawCard(v, parsed(k), o); path = (await api('png', { project: P, name: fname(k) }, await new Promise(r => v.toBlob(r, 'image/png')))).path; }
-      else path = await movie(k, o, P, at);
+      if (kind === 'png') { const v = newCanvas(1, 1); await drawCard(v, parsed(k), o); last = await api('png', { project: P, name: fname(k) }, await new Promise(r => v.toBlob(r, 'image/png'))); }
+      else last = await movie(k, o, P, at);
+      if (last.renamed) renamed.push(last.renamed);
       if (stop) break; done++;
     }
-    tell(stop ? `已停止，完成 ${done} 張。` : `完成 ${done} 張，用了 ${Math.max(1, Math.round((Date.now() - t0) / 1000))} 秒。${list.length === 1 ? path : '按「打開輸出資料夾」就看得到。'}`);
+    tell(stop ? `已停止，完成 ${done} 張。` : `完成 ${done} 張，用了 ${Math.max(1, Math.round((Date.now() - t0) / 1000))} 秒。${list.length === 1 ? last.path : '按「打開輸出資料夾」就看得到。'}${renamed.length ? `\n舊檔正在被達文西或播放器使用，不能覆蓋，所以另存成：${renamed.join('、')}` : ''}`);
   } finally { busy = false; lockUi(false); }
 }
 async function movie(k, o, P, at) {
   const fmt = $('format').value, fps = +$('fps').value, A = await makeAnim(parsed(k), o), v = newCanvas(VW, VH), c = v.getContext('2d', { willReadFrequently: true }), n = Math.round(A.dur * fps);
   const under = fmt === 'mov' ? null : newCanvas(VW, VH), u = under?.getContext('2d', { willReadFrequently: true }), back = fmt === 'view' ? await img(viewBg) : null;
-  const { id } = await api('render-start', { project: P, name: fname(k), fps, w: VW, h: VH, kind: fmt === 'mov' ? 'mov' : 'mp4' });
+  const sound = await soundFor(A), audio = sound ? (await api('sound', {}, wavBytes(sound, Math.round(n / fps * SR)))).id : '';
+  const { id } = await api('render-start', { project: P, name: fname(k), fps, w: VW, h: VH, kind: fmt === 'mov' ? 'mov' : 'mp4', audio });
   try {
     let wait = Promise.resolve(); // 一邊畫下一格一邊送上一格
     for (let f = 0; f < n && !stop; f++) {
@@ -222,7 +290,7 @@ async function movie(k, o, P, at) {
     }
     await wait;
   } catch (e) { await api('render-cancel', { id }).catch(() => {}); throw e; }
-  return (await api(stop ? 'render-cancel' : 'render-end', { id })).path;
+  return api(stop ? 'render-cancel' : 'render-end', { id });
 }
 
 // 預覽時墊在字卡後面的遊戲截圖
@@ -230,15 +298,15 @@ function setView(src) { viewBg = src; const t = $('viewCss') || document.head.ap
 
 // ── 專案 ──
 async function save() {
-  const d = { cards, customBg, viewBg, sweep: $('sweep').checked, flicker: $('flicker').checked }; FIELDS.forEach(f => d[f] = $(f).value);
+  const d = { cards, customBg, viewBg, sweep: $('sweep').checked, flicker: $('flicker').checked, sfxItems: $('sfxItems').checked, snd }; FIELDS.forEach(f => d[f] = $(f).value);
   const r = await api('project-save', { name: project() }, JSON.stringify(d));
   if (![...$('open').options].some(o => o.value === r.name)) $('open').add(new Option(r.name, r.name), 1);
   await api('settings', {}, JSON.stringify({ last: r.name }));
 }
 async function openProject(name) {
   const d = await api('project-load', { name });
-  FIELDS.forEach(f => { if (d[f] != null) $(f).value = d[f]; if (!$(f).value && $(f).options) $(f).selectedIndex = 0; }); $('sweep').checked = !!d.sweep; $('flicker').checked = !!d.flicker; setView(d.viewBg || ''); customBg = d.cards ? d.customBg || '' : '';
-  if (d.cards) cards = d.cards.map(k => newCard(k.style, k.text, { look: k.look || '', icons: k.icons || [], images: k.images || [] }));
+  FIELDS.forEach(f => { if (d[f] != null) $(f).value = d[f]; if (!$(f).value && $(f).options) $(f).selectedIndex = 0; }); $('sweep').checked = !!d.sweep; $('flicker').checked = !!d.flicker; $('sfxItems').checked = d.sfxItems !== false; snd = d.snd || { in: null, out: null }; showSnd(); setView(d.viewBg || ''); customBg = d.cards ? d.customBg || '' : '';
+  if (d.cards) cards = d.cards.map(k => newCard(k.style, k.text, { look: k.look || '', moveIn: k.moveIn || '', moveOut: k.moveOut || '', icons: k.icons || [], images: k.images || [] }));
   else { cards = fromText(d.text || ''); for (const k of cards) k.icons = d.icons?.[clean(k.text).split('\n')[0]] || []; } // v0.1 的舊專案
   $('project').value = name; selIm = null; showFmt(); select(0, true); await render();
 }
@@ -309,6 +377,7 @@ const FIRST = `[直] 裝備選擇
 guard(async () => {
   new EventSource('/alive'); showFmt();
   const s = await api('state'); $('ver').textContent = 'v' + s.version; $('out').value = s.out;
+  fav = { ...fav, ...await api('fav-load') }; fillPickers();
   s.projects.forEach(n => $('open').add(new Option(n, n)));
   if (s.settings.last && s.projects.includes(s.settings.last)) await openProject(s.settings.last); else { cards = fromText(FIRST); select(0, true); await render(); tell('這是範例，點右邊的字卡就能改。'); }
   loaded = true; if (!s.ffmpeg) tell('找不到 ffmpeg，目前只能存 PNG。重新雙擊「一鍵安裝並啟動.bat」就會安裝。', true);

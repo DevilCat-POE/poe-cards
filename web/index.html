@@ -13,7 +13,7 @@
 <main>
 <div id="left">
 <section><h2 id="edTitle">編輯字卡</h2>
-<div class="row"><label>種類<select id="kind"></select></label><label>這張的風格<select id="cardLook"></select></label></div>
+<div class="row"><label>種類<select id="kind"></select></label><label>這張的風格<select id="cardLook"></select></label><label>這張的進場<select id="cardIn"></select></label><label>這張的退場<select id="cardOut"></select></label></div>
 <div id="tools" role="toolbar" aria-label="文字樣式"><span id="swatches"></span><input type="color" id="anyColor" value="#ff8800" title="自訂顏色"><button data-f="bold" title="粗體（Ctrl+B）"><b>粗</b></button><button data-f="line" title="底線（Ctrl+U）"><u>線</u></button><button data-f="mark" title="螢光筆"><mark>螢</mark></button><button data-f="hot" title="用這個風格的重點色">重點</button><button data-f="clear" title="清除樣式">清除</button></div>
 <div id="ed"><pre id="hl" aria-hidden="true"></pre><textarea id="text" spellcheck="false" aria-label="這張字卡的文字"></textarea></div>
 <p class="tip" id="tip"></p>
@@ -25,9 +25,15 @@
 <label>進場<select id="moveIn"></select></label><label>退場<select id="moveOut"></select></label>
 <label>轉場速度<select id="speed"><option value="0.25">快</option><option value="0.4" selected>標準</option><option value="0.7">慢</option></select></label><label>動態模糊<select id="blur"><option value="0">關</option><option value="0.012">輕微</option><option value="0.025" selected>標準</option><option value="0.05">強烈</option></select></label>
 <label>長度（秒）<input id="dur" type="number" min="2" max="20" step="0.5" value="5"></label><label>格率<select id="fps"><option>60</option><option>30</option></select></label></div>
-<button id="galOpen">看圖挑風格…</button>
+<div class="row"><button id="galOpen">看圖挑風格…</button><button id="mvOpen">看動態挑轉場…</button></div>
 <label class="chk"><input type="checkbox" id="flicker">停留時偶爾閃一下故障</label>
 <label class="chk"><input type="checkbox" id="sweep">大字和標題條加一道掃光</label>
+</section>
+<section><h2>音效</h2>
+<div class="row"><label>音效<select id="sfx"><option value="on">配合轉場自動產生</option><option value="off">不要音效</option></select></label><label>音量<select id="vol"><option value="0.22">小</option><option value="0.45" selected>標準</option><option value="0.8">大</option></select></label></div>
+<label class="chk"><input type="checkbox" id="sfxItems" checked>每個重點出現時也有聲音</label>
+<div class="row"><button id="sndIn">進場換成自己的音檔</button><button id="sndOut">退場換成自己的音檔</button></div>
+<p class="tip">按字卡的「播放」就能試聽。輸出影片時會直接合進去，PNG 沒有聲音。</p>
 </section>
 <section><h2>輸出</h2>
 <label>影片格式<select id="format"><option value="mov">MOV 透明底（疊在遊戲畫面上用這個）</option><option value="green">MP4 綠幕（剪輯時去背）</option><option value="view">MP4 疊在預覽背景上</option><option value="black">MP4 黑底</option></select></label>
@@ -42,9 +48,11 @@
 </section></div>
 <section id="stage"><h2>字卡預覽</h2><div id="right"></div><div id="add"></div></section>
 </main>
-<dialog id="gal"><h2>看圖挑風格</h2><div class="galbar"><p class="tip">用你選到的那張字卡試給你看。點一下就套用。</p><label class="chk"><input type="radio" name="galTo" value="all" checked>套用到整支影片</label><label class="chk"><input type="radio" name="galTo" value="one">只套用這張</label><button id="galClose">關閉</button></div><div id="galGrid"></div></dialog>
+<dialog id="gal" class="pickdlg"><h2>看圖挑風格</h2><div class="galbar"><p class="tip">用你選到的那張字卡試給你看。點圖套用，點愛心收藏。</p><label class="chk"><input type="checkbox" class="favOnly">只看我的最愛</label><label class="chk"><input type="radio" name="galTo" value="all" checked>套用到整支影片</label><label class="chk"><input type="radio" name="galTo" value="one">只套用這張</label><button id="galClose">關閉</button></div><div id="galGrid" class="pickgrid"></div></dialog>
+<dialog id="mvs" class="pickdlg"><h2>看動態挑轉場</h2><div class="galbar"><p class="tip">滑鼠移上去看動態，點一下就套用並試聽。</p><label class="chk"><input type="checkbox" class="favOnly">只看我的最愛</label><label>套用到<select id="mvWhen"><option value="both">進場和退場</option><option value="in">只有進場</option><option value="out">只有退場</option></select></label><label>範圍<select id="mvTo"><option value="all">整支影片</option><option value="one">只有這張</option></select></label><button id="mvClose">關閉</button></div><div id="mvGrid" class="pickgrid"></div></dialog>
+<dialog id="favs" class="pickdlg"><h2>我的字卡</h2><div class="galbar"><p class="tip">在字卡下面按「收藏」就會存到這裡，每支影片都能拿來用。點一下就加進這支影片。</p><button id="favClose">關閉</button></div><div id="favGrid" class="pickgrid"></div></dialog>
 <dialog id="bulk"><h2>一次貼上整支影片的字卡</h2><p class="tip">空一行就是下一張，開頭用 [直] [橫] [大字] [條] [圖] 決定種類。沒改到的字卡會保留圖片。</p><textarea id="bulkText" spellcheck="false" aria-label="全部字卡的文字"></textarea><div class="row three"><button id="prompt">複製「請 Claude 寫字卡」的指令</button><button id="bulkCancel">取消</button><button class="go" id="bulkOk">套用</button></div></dialog>
-<input type="file" id="pick" accept="image/*" multiple hidden><input type="file" id="viewFile" accept="image/*" hidden><input type="file" id="bgFile" accept="image/*" hidden>
+<input type="file" id="pick" accept="image/*" multiple hidden><input type="file" id="viewFile" accept="image/*" hidden><input type="file" id="bgFile" accept="image/*" hidden><input type="file" id="sndFile" accept="audio/*" hidden>
 <script>const TOKEN = '__TOKEN__';</script>
-<script src="bg.js"></script><script src="cards.js"></script><script src="styles2.js"></script><script src="styles3.js"></script><script src="styles4.js"></script><script src="anim.js"></script><script src="app.js"></script>
+<script src="bg.js"></script><script src="cards.js"></script><script src="styles2.js"></script><script src="styles3.js"></script><script src="styles4.js"></script><script src="styles5.js"></script><script src="styles6.js"></script><script src="anim.js"></script><script src="moves.js"></script><script src="sfx.js"></script><script src="app.js"></script>
 </body></html>
