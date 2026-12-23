@@ -14,6 +14,7 @@ const AUTO = {
 };
 // 有自己個性的風格：[進場, 每個重點, 退場]，空的就照轉場配
 const LOOK_AUTO = {
+  stick: [[['pop-medium-in', .3]], 'pop-small-in', [['pop-medium-out', .3]]],
   doc: [, 'click-hover-soft'], stone: [[['impact-heavy-soft', .4]], 'foley-wood-touch'], occult: [, 'foley-wood-touch'], item: [, 'mechanical-latch-light'], ink: [, 'foley-paper-touch'], grace: [[['boom-hit-soft', .3], ['shimmer-medium-soft', .6]], 'tone-ding-low'], souls: [[['boom-drop-soft', .3]], 'tone-ding-low'],
   joker: [[['foley-card-slide', .1], ['foley-card-touch', .7]], 'foley-card-touch', [['foley-card-slide', .2]]], under: [[['digital-blip-clear', .1]], 'digital-blip-subtle', [['digital-blip-subtle', .3]]], cabin: [[['foley-paper-slide', .1], ['foley-wood-touch', .7]], 'foley-paper-touch', [['foley-paper-slide', .2]]], phantom: [, 'click-snap-soft'], punk: [, 'foley-paper-touch'], cyber: [, 'digital-blip-subtle'],
   brutal: [[['pop-large-in', .25]], 'pop-small-in'], chrome: [[['~', .25], ['shimmer-short-bright', .5]], 'click-tap-soft'], neon: [[['digital-power-up', 0]], 'click-toggle-on-soft', [['digital-power-down', 0]]], comic: [[['impact-light-hard', .3]], 'pop-small-in'], arena: [, 'tone-step-#'], hud: [, 'digital-blip-subtle'], chat: [[['notification-message-in-soft', .2]], 'notification-message-in-soft', [['notification-message-out-soft', .2]]],

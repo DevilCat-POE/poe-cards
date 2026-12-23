@@ -26,7 +26,9 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.7.0"
+import memes
+
+VERSION = "0.8.0"
 APP = "poe-cards"
 PORT = int(os.environ.get("POE_CARDS_PORT", "47831"))
 BASE = Path(__file__).resolve().parent
@@ -34,6 +36,7 @@ WEB = BASE / "web"
 PROJECTS = BASE / "個人專案"
 SETTINGS = BASE / "使用者設定.json"
 MY_SOUNDS = BASE / "個人音效"  # 使用者自己的音檔，所有專案共用
+MEME_CACHE = BASE / "個人迷因快取"  # 去背後的縮圖，刪掉會自動重做
 FAVORITES = BASE / "個人最愛.json"
 TOKEN = secrets.token_urlsafe(24)
 WIN = os.name == "nt"
@@ -357,6 +360,136 @@ def api_ai(q, body):
         raise RuntimeError("AI 的回覆是空的，再試一次。") from None
 
 
+# ── 迷因影片 ──
+def meme_folders():
+    c = read_json(SETTINGS, {}).get("memes")
+    return c if isinstance(c, list) else [str(d) for d in (Path.home() / "Pictures" / "meme綠幕", Path.home() / "OneDrive" / "Pictures" / "meme綠幕", BASE / "個人迷因") if d.is_dir()]
+
+
+def need_ffmpeg():
+    ff = find_ffmpeg()
+    if not ff:
+        raise RuntimeError("找不到 ffmpeg，請重新雙擊「一鍵安裝並啟動.bat」安裝。")
+    return ff
+
+
+def api_meme_list(q, body):
+    if body:  # 換資料夾
+        d = Path(json.loads(body)["folder"].strip().strip('"'))
+        if not d.is_absolute() or not d.is_dir():
+            raise ValueError("找不到這個資料夾，請貼上完整路徑，例如 C:\\Users\\你的名字\\Pictures\\迷因")
+        write_json(SETTINGS, {**read_json(SETTINGS, {}), "memes": [str(d)]})
+    f = meme_folders()
+    return {"folders": f, "items": memes.listing(f)}
+
+
+def meme_info(mid, sim=.15):
+    if mid not in memes.index:
+        memes.listing(meme_folders())
+    return memes.info(need_ffmpeg(), mid, MEME_CACHE, NOWIN, max(.02, min(.5, float(sim))))
+
+
+def api_meme_image(q, body):  # 圖片類的迷因，直接當貼圖用
+    if q["id"] not in memes.index:
+        memes.listing(meme_folders())
+    p = memes.index.get(q["id"])
+    if not p or p.suffix.lower() not in memes.IMAGE:
+        raise ValueError("找不到這張圖")
+    kind = {".jpg": "jpeg", ".jpeg": "jpeg"}.get(p.suffix.lower(), p.suffix.lower()[1:])
+    return {"src": f"data:image/{kind};base64," + base64.b64encode(p.read_bytes()).decode()}
+
+
+def api_meme_sound(q, body):  # 只拿聲音，存進「我的音效」
+    if q["id"] not in memes.index:
+        memes.listing(meme_folders())
+    p = memes.index.get(q["id"])
+    if not p:
+        raise ValueError("找不到這個素材")
+    MY_SOUNDS.mkdir(exist_ok=True)
+    dst = MY_SOUNDS / (safe_name(memes.nice(p.name)) + ".wav")
+    r = memes.run([need_ffmpeg(), "-v", "error", "-y", "-i", str(p), "-vn", "-t", "20", "-ar", "48000", "-ac", "2", str(dst)], NOWIN)
+    if r.returncode or not dst.is_file():
+        raise RuntimeError("這個素材沒有聲音")
+    return {"name": dst.name}
+
+
+def api_meme_render(q, body):
+    m, ff = json.loads(body), need_ffmpeg()
+    d = meme_info(m["id"], m.get("sim", .15))
+    if int(m["fps"]) not in (24, 25, 30, 50, 60) or not .2 <= float(m["len"]) <= 60:
+        raise ValueError("長度或格率不正確")
+    mp4 = m["kind"] == "mp4"
+    dst = out_dir(m["project"]) / (safe_name(m["name"]) + (".mp4" if mp4 else ".mov"))
+    rid, w = secrets.token_hex(8), work_dir(dst)
+    tmp, extra = w / f"轉檔中_{rid}{dst.suffix}", []
+    try:
+        for n in ("back", "cap"):
+            f = None
+            if m.get(n):
+                f = w / f"{rid}_{n}.png"
+                f.write_bytes(base64.b64decode(m[n].split(",")[1]))
+            extra.append(f)
+        r = memes.run(memes.command(ff, m, memes.index[m["id"]], d, extra[0], extra[1], tmp, mp4), NOWIN)
+        if r.returncode:
+            tmp.unlink(missing_ok=True)
+            raise RuntimeError("迷因轉檔失敗：" + r.stderr.decode("utf-8", "replace").strip()[-300:])
+    finally:
+        for f in extra:
+            if f:
+                f.unlink(missing_ok=True)
+        clear_work(dst)
+    return saved(tmp, dst)
+
+
+def api_timeline(q, body):  # 達文西時間軸：把做好的字卡照影片時間排好
+    d = json.loads(body)
+    dst = out_dir(d["project"]) / (safe_name(d["project"]) + "_時間軸.fcpxml")
+    text, n = timeline_xml(safe_name(d["project"]), int(d["fps"]), [c for c in d["clips"] if Path(c["path"]).is_file()])
+    if not n:
+        raise ValueError("沒有可以排的影片。先輸出有時間的字卡。")
+    tmp = work_dir(dst) / "時間軸.fcpxml"
+    tmp.write_text(text, encoding="utf-8")
+    return {**saved(tmp, dst), "count": n}
+
+
+def timeline_xml(name, fps, clips):
+    esc = lambda s: str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    tm = lambda f: f"{f}/{fps}s" if f else "0s"
+    clips = sorted(clips, key=lambda c: c["t"])
+    assets, spine, ends, total = [], [], [], 0
+    for i, c in enumerate(clips, 1):
+        a, n = round(c["t"] * fps), max(1, round(c["dur"] * fps))
+        lane = next((k for k, e in enumerate(ends) if e <= a), len(ends))  # 時間重疊的放上一軌
+        ends[lane:lane + 1] = [a + n]
+        total = max(total, a + n)
+        p = Path(c["path"])
+        assets.append(f'    <asset id="a{i}" name="{esc(p.stem)}" src="{esc(p.resolve().as_uri())}" start="0s" duration="{tm(n)}" hasVideo="1" format="r1"' + (' hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000"' if c.get("audio") else "") + "/>")
+        spine.append(f'            <asset-clip name="{esc(p.stem)}" ref="a{i}" lane="{lane + 1}" offset="{tm(a)}" start="0s" duration="{tm(n)}" format="r1"/>')
+    nl = "\n"
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.8">
+  <resources>
+    <format id="r1" name="FFVideoFormat1080p{fps}" frameDuration="1/{fps}s" width="1920" height="1080"/>
+{nl.join(assets)}
+  </resources>
+  <library>
+    <event name="{esc(name)}">
+      <project name="{esc(name)} 字卡">
+        <sequence format="r1" duration="{tm(total)}" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">
+          <spine>
+          <gap name="Gap" offset="0s" start="0s" duration="{tm(total)}">
+{nl.join(spine)}
+          </gap>
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>
+""", len(clips)
+
+
 def api_fav_save(q, body):
     write_json(FAVORITES, json.loads(body))
     return {}
@@ -403,7 +536,7 @@ def api_restart(q, body):
 API = {
     "state": api_state, "settings": api_settings, "project-load": api_project_load, "project-save": api_project_save,
     "png": api_png, "sound": api_sound, "sound-list": lambda q, b: {"names": my_sounds()}, "sound-save": api_sound_save, "sound-del": api_sound_del, "sound-folder": api_sound_folder,
-    "sound-load": lambda q, b: {"data": base64.b64encode(my_sound(q["name"]).read_bytes()).decode()}, "fav-load": lambda q, b: read_json(FAVORITES, {}), "fav-save": api_fav_save, "frame": api_frame, "ai-get": api_ai_get, "ai-set": api_ai_set, "ai": api_ai, "exists": lambda q, b: {"found": [bool(p) and Path(p).is_file() for p in json.loads(b)]}, "restart": api_restart,
+    "sound-load": lambda q, b: {"data": base64.b64encode(my_sound(q["name"]).read_bytes()).decode()}, "fav-load": lambda q, b: read_json(FAVORITES, {}), "fav-save": api_fav_save, "frame": api_frame, "timeline": api_timeline, "meme-list": api_meme_list, "meme-info": lambda q, b: meme_info(q["id"], q.get("sim", .15)), "meme-image": api_meme_image, "meme-sound": api_meme_sound, "meme-render": api_meme_render, "ai-get": api_ai_get, "ai-set": api_ai_set, "ai": api_ai, "exists": lambda q, b: {"found": [bool(p) and Path(p).is_file() for p in json.loads(b)]}, "restart": api_restart,
     "render-start": lambda q, b: {"id": render_start(q)},
     "render-end": lambda q, b: render_end(q["id"]),
     "render-cancel": lambda q, b: render_end(q["id"], cancel=True),
@@ -458,6 +591,8 @@ class Handler(BaseHTTPRequestHandler):
                     last_seen = time.time()
                 self.close_connection = True
             return
+        if url.path.startswith("/meme/"):
+            return self.send_meme(url)
         rel = urllib.parse.unquote(url.path).lstrip("/") or "index.html"
         p = (WEB / rel).resolve()
         if WEB.resolve() not in p.parents or not p.is_file():
@@ -466,6 +601,36 @@ class Handler(BaseHTTPRequestHandler):
         if rel == "index.html":
             data = data.replace(b"__TOKEN__", TOKEN.encode())
         self.reply(200, data, TYPES.get(p.suffix, "application/octet-stream"))
+
+    def send_meme(self, url):  # 預覽用的原始影片，支援從中間開始播
+        p = memes.index.get(url.path[6:])
+        if urllib.parse.parse_qs(url.query).get("k") != [TOKEN] or not p or not p.is_file():
+            return self.reply(404, {"error": "找不到檔案"})
+        size = p.stat().st_size
+        m = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range") or "")
+        a = int(m[1]) if m else 0
+        b = min(size - 1, int(m[2]) if m and m[2] else size - 1)
+        if a > b:
+            return self.reply(416, {"error": "範圍不正確"})
+        self.send_response(206 if m else 200)
+        self.send_header("Content-Type", "video/webm" if p.suffix.lower() == ".webm" else "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(b - a + 1))
+        if m:
+            self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
+        self.end_headers()
+        try:
+            with open(p, "rb") as f:
+                f.seek(a)
+                left = b - a + 1
+                while left > 0:
+                    d = f.read(min(1 << 18, left))
+                    if not d:
+                        break
+                    self.wfile.write(d)
+                    left -= len(d)
+        except OSError:  # 播放器換位置時會自己斷線
+            self.close_connection = True
 
     def do_POST(self):
         url = urllib.parse.urlsplit(self.path)

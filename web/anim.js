@@ -12,17 +12,17 @@ async function makeAnim(card, opt) { // opt: drawCard 的選項 + dur, moveIn, m
   const hots = [], layer = async part => { const v = newCanvas(VW, VH), l = []; await drawCard(v, card, { ...opt, part, images: [], hots: l }); hots.push(l); return v; };
   const split = card.style === 'panel' || card.style === 'wide', look = card.look || opt.look;
   const solid = ['stone', 'cat', 'phantom', 'vhs', 'sumi'].includes(look);
-  const auto = { panel: solid ? 'side' : 'nudge', wide: 'fade', pop: 'punch', bar: 'wipe', image: 'fade' }[card.style];
+  const auto = { panel: solid ? 'side' : 'nudge', wide: 'fade', pop: 'punch', bar: 'wipe', image: 'fade', stick: 'punch', meme: 'punch' }[card.style], free = ['image', 'stick', 'meme'].includes(card.style);
   const A = { left: opt.side === 'left', speed: opt.speed || .4, blur: opt.blur, flicker: opt.flicker, focus: { panel: [opt.side === 'left' ? 310 : 1610, 540], bar: [420, 900] }[card.style] || [960, 540], base: await layer(split ? 'bg' : null), items: [], images: opt.images || [],
     in: !opt.moveIn || opt.moveIn === 'auto' ? auto : opt.moveIn, out: !opt.moveOut || opt.moveOut === 'auto' ? auto : opt.moveOut };
   if (split) for (let i = 0; i < card.items.length; i++) A.items.push(await layer(i));
-  A.look = look; A.autoIn = !opt.moveIn || opt.moveIn === 'auto'; A.autoOut = !opt.moveOut || opt.moveOut === 'auto'; const sig = card.style !== 'image' && SIGNATURE[look]; if (sig) { if (A.autoIn) A.in = sig[0]; if (A.autoOut) A.out = sig[1]; }
+  A.look = look; A.autoIn = !opt.moveIn || opt.moveIn === 'auto'; A.autoOut = !opt.moveOut || opt.moveOut === 'auto'; const sig = !free && SIGNATURE[look]; if (free) A.look = 'stick'; if (sig) { if (A.autoIn) A.in = sig[0]; if (A.autoOut) A.out = sig[1]; }
   A.accent = ACCENT[look] || '#ffffff'; if (FX[A.in] || FX[A.out]) A.box = boxOf([A.base, ...A.items, ...A.images.map(m => { const v = newCanvas(VW, VH); v.getContext('2d').drawImage(m.img, m.x, m.y, m.w, m.w * m.img.height / m.img.width); return v; })]);
-  if (VEILS.includes(look) && card.style !== 'wide' && A.box) A.core = boxOf([A.base, ...A.items], 236);
+  if (VEILS.includes(look) && card.style !== 'wide' && !free && A.box) A.core = boxOf([A.base, ...A.items], 236);
   A.itemAt = i => (A.in === 'none' ? 0 : A.speed * .7) + i * STEP;
   if (FX[A.in] || FX[A.out]) A.speed *= 1.6; // 特效要多一點時間才看得清楚
   A.dur = Math.max(opt.dur, A.speed * 2 + A.items.length * STEP + 1); // 重點多時至少留時間讀完
-  if (opt.sweep && !split && card.style !== 'image') A.tmp = newCanvas(VW, VH);
+  if (opt.sweep && !split && !free) A.tmp = newCanvas(VW, VH);
   A.hold = opt.hold; A.pops = [];
   if (opt.pulse) hots.forEach((l, i) => { // 重點字：字卡定位、或那一點出現之後，依序跳一下
     const seen = new Set(), t0 = Math.max(A.speed + .06, i ? A.itemAt(i - 1) + .32 : 0);
@@ -30,7 +30,7 @@ async function makeAnim(card, opt) { // opt: drawCard 的選項 + dur, moveIn, m
   });
   // 這段時間每一格都一樣，輸出時不用重畫
   A.still = [Math.max(A.speed, A.items.length ? A.itemAt(A.items.length - 1) + .4 : 0, A.images.some(m => m.at) ? A.itemAt(Math.max(0, A.items.length - 1)) + .4 : 0, A.tmp ? A.speed + 1.1 : 0, ...A.pops.map(h => h.at + POP)) + .02, A.dur - A.speed - .001];
-  if (opt.flicker || ZOOM[opt.hold]) A.still = [0, -1];
+  if (opt.flicker || ZOOM[opt.hold] || A.images.some(m => MO[m.mo])) A.still = [0, -1];
   return A;
 }
 
@@ -120,7 +120,8 @@ function drawPlain(c, A, t, still) {
   c.save(); place(c, ['side', 'nudge'].includes(move) ? 'fade' : move, q, A); const gi = c.globalAlpha; // 自由擺放的圖片
   for (const m of A.images) {
     const p = m.at ? ease((t - t0 - (Math.min(m.at, A.items.length || 1) - 1) * STEP) / .4) : 1; if (p <= 0) continue;
-    c.globalAlpha = gi * p; c.drawImage(m.img, m.x, m.y + (1 - p) * 22, m.w, m.w * m.img.height / m.img.width);
+    const h = m.w * m.img.height / m.img.width; c.globalAlpha = gi * p; if (!MO[m.mo]) { c.drawImage(m.img, m.x, m.y + (1 - p) * 22, m.w, h); continue; }
+    const [dx, dy, rot, s] = MO[m.mo](Math.max(0, t - A.speed * .6)); c.save(); c.translate(m.x + m.w * (.5 + dx), m.y + h * (.5 + dy)); c.rotate(rot); c.scale(s, s); c.drawImage(m.img, -m.w / 2, -h / 2, m.w, h); c.restore(); // 貼圖自己的動態
   }
   c.restore();
 }
