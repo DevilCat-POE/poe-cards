@@ -42,3 +42,5 @@ progress{width:100%;accent-color:var(--gold)}dialog{width:min(760px,92vw)}dialog
 figcaption .fv[aria-pressed=true]{color:#ff8b96}
 @media(max-width:900px){body{height:auto;display:block}header{flex-wrap:wrap}main{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#sndBox{display:grid;gap:12px}.slots{display:grid;gap:6px}.slots>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center}.slots span{overflow-wrap:anywhere}input[type=range]{padding:0;accent-color:var(--gold);border:0;background:none}
+.sndgrid{grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px}.snd{display:flex;gap:5px;align-items:center;padding:5px;border:1px solid var(--edge);background:var(--hi)}.snd.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}.snd>span,.snd .hearit{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.snd>span{padding:0 12px}.snd button{padding:0 9px}.hrt[aria-pressed=true]{color:#ff8b96}#snds[open]{grid-template-rows:auto auto minmax(0,1fr) auto}

@@ -9,7 +9,7 @@ const clamp = v => Math.max(0, Math.min(1, v));
 const ease = p => 1 - Math.pow(1 - clamp(p), 4);
 
 async function makeAnim(card, opt) { // opt: drawCard 的選項 + dur, moveIn, moveOut, speed, blur, sweep
-  const layer = async part => { const v = newCanvas(VW, VH); await drawCard(v, card, { ...opt, part, images: [] }); return v; };
+  const hots = [], layer = async part => { const v = newCanvas(VW, VH), l = []; await drawCard(v, card, { ...opt, part, images: [], hots: l }); hots.push(l); return v; };
   const split = card.style === 'panel' || card.style === 'wide', look = card.look || opt.look;
   const solid = ['stone', 'cat', 'phantom', 'vhs', 'sumi'].includes(look);
   const auto = { panel: solid ? 'side' : 'nudge', wide: 'fade', pop: 'punch', bar: 'wipe', image: 'fade' }[card.style];
@@ -23,6 +23,14 @@ async function makeAnim(card, opt) { // opt: drawCard 的選項 + dur, moveIn, m
   if (FX[A.in] || FX[A.out]) A.speed *= 1.6; // 特效要多一點時間才看得清楚
   A.dur = Math.max(opt.dur, A.speed * 2 + A.items.length * STEP + 1); // 重點多時至少留時間讀完
   if (opt.sweep && !split && card.style !== 'image') A.tmp = newCanvas(VW, VH);
+  A.hold = opt.hold; A.pops = [];
+  if (opt.pulse) hots.forEach((l, i) => { // 重點字：字卡定位、或那一點出現之後，依序跳一下
+    const seen = new Set(), t0 = Math.max(A.speed + .06, i ? A.itemAt(i - 1) + .32 : 0);
+    for (const h of l) { const k = [h.t, h.x, h.y, h.m.e, h.m.f].map(v => typeof v === 'number' ? Math.round(v / 8) : v).join(); if (!seen.has(k)) A.pops.push({ ...h, at: t0 + seen.size * .09 }); seen.add(k); }
+  });
+  // 這段時間每一格都一樣，輸出時不用重畫
+  A.still = [Math.max(A.speed, A.items.length ? A.itemAt(A.items.length - 1) + .4 : 0, A.images.some(m => m.at) ? A.itemAt(Math.max(0, A.items.length - 1)) + .4 : 0, A.tmp ? A.speed + 1.1 : 0, ...A.pops.map(h => h.at + POP)) + .02, A.dur - A.speed - .001];
+  if (opt.flicker || ZOOM[opt.hold]) A.still = [0, -1];
   return A;
 }
 
@@ -40,6 +48,7 @@ function place(c, move, q, A) {
   else if (move === 'punch') { c.globalAlpha *= clamp(q * 1.6); zoom(1 + .35 * z); }
   else if (move === 'wipe') { c.beginPath(); c.rect(0, 0, VW * q, VH); c.clip(); }
 }
+const POP = .55, ZOOM = { in: [1, 1.04], out: [1.04, 1] };
 const MOVING = ['side', 'left', 'right', 'up', 'down', 'grow', 'punch', 'split', 'spin', 'stretch'];
 
 // ── 特效轉場：先把整張畫好（T），再加工。p 從 0 到 1（沒有緩動），q 是緩動後的值，f 是格號（決定亂數）──
@@ -73,7 +82,7 @@ const FX = {
 function drawSharp(c, A, t) {
   const leaving = t > A.dur - A.speed, raw = leaving ? (A.dur - t) / A.speed : t / A.speed, fx = raw < 1 && FX[leaving ? A.out : A.in], f = Math.floor(t * 24); // 故障每秒跳 24 次，不管輸出格率
   const mid = !fx && A.flicker && t > A.speed + .7 && t < A.dur - A.speed - .2 && (t - A.speed - .7) % 1.9 < .17;
-  if (!fx && !mid || t < 0 || t > A.dur) return drawPlain(c, A, t);
+  if (!fx && !mid || t < 0 || t > A.dur) { drawPlain(c, A, t); return leaving ? undefined : drawPops(c, A, t); }
   const [v, x] = tmpCv('T'); drawPlain(x, A, t, true);
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, VW, VH); c.save();
   const mv = leaving ? A.out : A.in;
@@ -82,6 +91,12 @@ function drawSharp(c, A, t) {
     z.drawImage(v, bx, by, bw, bh, bx, by, bw, bh); fx(c, u, clamp(raw), ease(raw), f, { ...A, box: A.core, focus: [bx + bw / 2, by + bh / 2] });
   } else if (fx) fx(c, v, clamp(raw), ease(raw), f, A); else { const [s, z] = tmpCv('s'); slices(z, v, .22, f, 300); rgbSplit(c, s, 9); }
   c.restore();
+}
+function drawPops(c, A, t) { // 重點字往外擴散一圈淡掉
+  for (const h of A.pops) {
+    const p = (t - h.at) / POP; if (p <= 0 || p >= 1) continue; const e = 1 - Math.pow(1 - p, 3), z = 1 + e * Math.min(.45, h.size * .8 / h.w);
+    c.save(); c.setTransform(h.m); c.translate(h.x + h.w / 2, h.y); c.scale(z, z); c.globalAlpha = .7 * Math.pow(1 - p, 1.6); c.font = h.font; c.letterSpacing = h.ls; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = h.col; c.fillText(h.t, -h.w / 2, 0); c.restore();
+  }
 }
 function drawPlain(c, A, t, still) {
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, VW, VH);
@@ -121,6 +136,11 @@ function average(c, A, t, span, level) {
   c.globalCompositeOperation = 'lighter'; c.globalAlpha = .5; c.drawImage(v, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
 }
 function drawFrame(c, A, t) {
+  const z = ZOOM[A.hold]; if (!z || t < 0 || t > A.dur) return drawMoment(c, A, t);
+  const [v, x] = tmpCv('hold'), s = z[0] + (z[1] - z[0]) * t / A.dur, [fx, fy] = A.focus; drawMoment(x, A, t); // 整張慢慢推近或拉遠
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, VW, VH); c.imageSmoothingQuality = 'high'; c.setTransform(s, 0, 0, s, fx * (1 - s), fy * (1 - s)); c.drawImage(v, 0, 0); c.setTransform(1, 0, 0, 1, 0, 0);
+}
+function drawMoment(c, A, t) {
   const leaving = t > A.dur - A.speed, on = A.blur && (t < A.speed && MOVING.includes(A.in) || leaving && MOVING.includes(A.out));
   const near = (leaving ? (A.dur - t) : t) / A.speed; // 快停下來時就不用再算
   if (on && near < .75) average(c, A, t, A.blur, 4); else drawSharp(c, A, t);

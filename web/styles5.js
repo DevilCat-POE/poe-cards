@@ -36,21 +36,21 @@ const brText = { hc: BK, bc: '#2c2c2c', hot: '#e0247f' };
 STYLES.brutal = {
   panel(k) {
     const c = k.c, w = 600, x = k.left ? 50 : W - w - 62;
-    k.base(() => { slabBox(c, x, 80, w, 920, '#fffdf5'); windowBar(c, x, 80, w, 62, BR[2]); slabBox(c, x + 40, 182, wOf(c, k.card.title, heavy(74), w - 130) + 52, 118, BR[0], 12, 8); put(c, k.card.title, x + 66, 244, heavy, BK, { size: 74, max: w - 130 }); });
+    k.base(() => { slabBox(c, x, 80, w, 920, '#fffdf5'); windowBar(c, x, 80, w, 62, BR[2]); slabBox(c, x + 40, 182, wOf(c, k.card.title, heavy(74), w - 130) + 52, 118, BR[0], 12, 8); put(c, k.card.title, x + 66, 244, heavy, BK, { size: 74, max: w - 130, edge: .14, paper: false }); });
     column(k, x + 44, 346, w - 88, 620, { hf: heavy, hs: 44, bf: F.sans, bs: 33, lh: 1.42, gap: 44, ic: 98 }, { ...brText, headBox: (bx, by, bw, bh, i) => { c.fillStyle = BR[(i + 1) % 4]; c.fillRect(bx - 6, by + bh * .5, bw + 12, bh * .42); } }, y => { c.fillStyle = BK; for (let i = 0; i < w - 88; i += 18) c.fillRect(x + 44 + i, y, 9, 4); }, .2);
   },
   wide(k) {
     const c = k.c;
     k.base(() => { c.fillStyle = BR[3]; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(0,0,0,.14)'; for (let i = 30; i < W; i += 48) for (let j = 30; j < H; j += 48) { c.beginPath(); c.arc(i, j, 3.5, 0, 7); c.fill(); } const w = wOf(c, k.card.title, heavy(160), 1300) + 130; slabBox(c, 110, 96, w, 230, '#fffdf5', 20, 18, 9); put(c, k.card.title, 175, 216, heavy, BK, { size: 160, max: 1300 }); star(c, W - 230, 210, 120, BK, 10, .72); star(c, W - 240, 200, 108, BR[1], 10, .72); });
-    sheets(k, { top: 390, h: 590, g: 56, mx: 110, hs: [64, 52], bs: [44, 37], pad: 50, hf: heavy, bf: F.sans, deg: [0, 0, 0, 0], s: () => brText, paper: (w, h, i) => { slabBox(c, 0, 0, w, h, [BR[0], BR[1], BR[2], '#fffdf5'][i % 4], 18, 14, 7); } });
+    sheets(k, { top: 390, h: 590, g: 56, mx: 110, hs: [64, 52], bs: [44, 37], pad: 50, hf: heavy, bf: F.sans, deg: [0, 0, 0, 0], s: i => i % 4 < 3 ? { ...brText, hot: BK, mark: 'rgba(255,255,255,.85)' } : brText, paper: (w, h, i) => { slabBox(c, 0, 0, w, h, [BR[0], BR[1], BR[2], '#fffdf5'][i % 4], 18, 14, 7); } });
   },
   pop(k) {
     const c = k.c, r = rows2(k), t = r[0] || '', z = Math.min(1, 1340 / widthOf(c, t, heavy(200))), w = widthOf(c, t, heavy(200 * z)) + 150, x = 960 - w / 2, y = r[1] ? 350 : 410;
-    k.base(() => { slabBox(c, x, y, w, 270, BR[0], 24, 20, 10); put(c, t, 960, y + 140, heavy, BK, { size: 200 * z, align: 'center' }); if (r[1]) turned(c, 1000, y + 330, -2, () => { const q = wOf(c, r[1], heavy(76), 1200) + 96; slabBox(c, -q / 2, -58, q, 116, BR[1], 60, 10, 7); put(c, r[1], 0, 2, heavy, BK, { size: 76, max: 1200, align: 'center' }); }); star(c, x + 6, y + 6, 74, BK, 8, .6); star(c, x, y, 62, BR[3], 8, .6); });
+    k.base(() => { slabBox(c, x, y, w, 270, BR[0], 24, 20, 10); put(c, t, 960, y + 140, heavy, BK, { size: 200 * z, align: 'center', edge: .13, paper: false }); if (r[1]) turned(c, 1000, y + 330, -2, () => { const q = wOf(c, r[1], heavy(76), 1200) + 96; slabBox(c, -q / 2, -58, q, 116, BR[1], 60, 10, 7); put(c, r[1], 0, 2, heavy, BK, { size: 76, max: 1200, align: 'center', edge: .15, paper: false }); }); star(c, x + 6, y + 6, 74, BK, 8, .6); star(c, x, y, 62, BR[3], 8, .6); });
   },
   bar(k) {
     const c = k.c, s = sub(k), w = wOf(c, k.card.title, heavy(60), 1300) + 84, y = H - 300;
-    k.base(() => { if (s) { const q = wOf(c, s, F.sans(36), 1300) + 76; slabBox(c, 118, y + 98, q, 74, '#fffdf5', 12, 8, 5); put(c, s, 156, y + 137, F.sans, BK, { size: 36, max: 1300 }); } slabBox(c, 90, y, w, 106, BR[2], 14, 9, 6); put(c, k.card.title, 132, y + 55, heavy, BK, { size: 60, max: 1300 }); });
+    k.base(() => { if (s) { const q = wOf(c, s, F.sans(36), 1300) + 76; slabBox(c, 118, y + 98, q, 74, '#fffdf5', 12, 8, 5); put(c, s, 156, y + 137, F.sans, BK, { size: 36, max: 1300 }); } slabBox(c, 90, y, w, 106, BR[2], 14, 9, 6); put(c, k.card.title, 132, y + 55, heavy, BK, { size: 60, max: 1300, edge: .15, paper: false }); });
   },
 };
 

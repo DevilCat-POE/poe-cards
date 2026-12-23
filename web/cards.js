@@ -29,7 +29,7 @@ function parseCards(text, def) {
 const COLORS = { 白: '#ffffff', 灰: '#9c9a96', 紅: '#e5564b', 橙: '#dd8a4e', 黃: '#f2d95c', 綠: '#74c47c', 藍: '#8a9bf5', 紫: '#ba90ea' };
 const ON_PAPER = { 黃: '#b07d00', 白: '#7d786e', 灰: '#7d786e', 紅: '#c22d22', 橙: '#b85a18', 綠: '#2f8140', 藍: '#3a4fc4', 紫: '#7b45b5' }; // 淺色紙底改用深一點的顏色
 const PAPERS = ['tape', 'news'];
-let paperLook = false;
+let paperLook = false, hotLog = null; // hotLog：動態輸出時記下每個重點字畫在哪裡
 const colorOf = n => paperLook && ON_PAPER[n] || COLORS[n] || n;
 function flags(s) {
   const a = {};
@@ -87,6 +87,7 @@ function drawRun(c, q, x, y, size, color) { // 畫一段同樣式的字；c.font
   if (q.mark) { c.fillStyle = '#ffdf4a'; c.fillRect(x - size * .06, y - size * .6, q.w + size * .12, size * 1.18); }
   const col = q.color ? colorOf(q.color) : q.mark ? '#171717' : color;
   c.fillStyle = col; c.fillText(q.t, x, y);
+  if (hotLog && (q.hot || q.mark || q.color)) hotLog.push({ t: q.t, x, y, w: q.w, size, col, font: c.font, ls: c.letterSpacing, m: c.getTransform() });
   if (q.line) c.fillRect(x, y + size * .56, q.w, Math.max(2, size * .07));
 }
 function put(c, s, x, y, font, color, o = {}) { // y = 文字中線；回傳寬度
@@ -100,6 +101,7 @@ function put(c, s, x, y, font, color, o = {}) { // y = 文字中線；回傳寬�
   const outline = (lw, col) => { c.lineWidth = lw * size; for (const q of qs) { set(q); c.strokeStyle = col || (q.color ? colorOf(q.color) : color); c.strokeText(q.t, q.x, 0); } };
   if (o.stroke) outline(o.stroke, o.strokeColor || '#000'); c.shadowColor = 'transparent';
   if (o.fat) outline(o.fat); // 把圓體加粗
+  if (o.edge) for (const q of qs) if (q.color && !q.mark) { set(q); c.lineWidth = o.edge * size; c.strokeStyle = '#111'; c.strokeText(q.t, q.x, 0); } // 彩色底上的彩色字加黑邊才看得清楚
   for (const q of qs) { set(q); drawRun(c, q, q.x, 0, size, color); }
   c.restore(); c.letterSpacing = '0px'; return w;
 }
@@ -309,7 +311,7 @@ async function drawCard(cv, card, opt) {
   const txt = plain([card.title, ...card.lines].join('')) || '字';
   await Promise.allSettled([F.serif(40), F.sans(40, 400), F.sans(40), F.sans(40, 900), F.round(40), F.pixel(40)].map(f => document.fonts.load(f, txt + 'PLAYSP0123:')));
   cv.width = W; cv.height = H; const c = cv.getContext('2d'), part = opt.part ?? null;
-  paperLook = PAPERS.includes(card.look || opt.look);
+  paperLook = PAPERS.includes(card.look || opt.look); hotLog = opt.hots || null;
   const own = card.style === 'pop' && opt.popFont, keep = { ...F };
   if (own) for (const n of ['sans', 'serif', 'round', 'pixel']) F[n] = s => `900 ${s}px "${opt.popFont}", "Noto Sans TC", sans-serif`;
   const gate = (hit, fn) => { if (part === null || hit) { c.save(); fn(); c.restore(); } };
@@ -317,5 +319,5 @@ async function drawCard(cv, card, opt) {
     if (card.style !== 'image') (STYLES[card.look || opt.look] || STYLES.doc)[card.style]({ c, card, bg: opt.bg, head: opt.head, icons: opt.icons || [], left: opt.side === 'left',
       base: fn => gate(part === 'bg', fn), item: (i, fn) => gate(part === i, fn) });
     if (part === null) for (const m of opt.images || []) c.drawImage(m.img, m.x, m.y, m.w, m.w * m.img.height / m.img.width);
-  } finally { if (own) Object.assign(F, keep); }
+  } finally { hotLog = null; if (own) Object.assign(F, keep); }
 }

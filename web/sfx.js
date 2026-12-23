@@ -1,60 +1,55 @@
-// 音效：全部即時合成，沒有取樣檔，也就沒有版權問題。renderSfx(A, opt) → AudioBuffer（48k 立體聲，長度等於字卡）
-const SR = 48000; let noiseBuf;
-function kit(x, dry, wet) { // x = OfflineAudioContext
-  if (!noiseBuf) { noiseBuf = new AudioBuffer({ length: SR * 2, numberOfChannels: 1, sampleRate: SR }); const d = noiseBuf.getChannelData(0); let s = 1234567; for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = s / 0x3fffffff - 1; } }
-  const pan = (n, a = 0, b = a, t = 0, len = 1) => { const p = x.createStereoPanner(); p.pan.setValueAtTime(a, Math.max(0, t)); p.pan.linearRampToValueAtTime(b, t + len); n.connect(p); return p; };
-  const out = (n, rev = 0) => { n.connect(dry); if (rev) { const g = x.createGain(); g.gain.value = rev; n.connect(g).connect(wet); } };
-  const env = (t, pts) => { const g = x.createGain(); g.gain.setValueAtTime(0, Math.max(0, t)); for (const [d, v] of pts) g.gain.linearRampToValueAtTime(v, t + d); return g; };
-  const noise = (t, len, { type = 'bandpass', f = [800], q = 1, pts, pn = [0, 0], rev = 0 }) => { const s = x.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const b = x.createBiquadFilter(); b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f[0], Math.max(0, t)); f.slice(1).forEach((v, i) => b.frequency.exponentialRampToValueAtTime(v, t + len * (i + 1) / (f.length - 1))); const g = env(t, pts); s.connect(b).connect(g); out(pan(g, pn[0], pn[1], t, len), rev); s.start(Math.max(0, t), (t * 7.3 + 1) % 1.5); s.stop(t + len + .05); };
-  const tone = (t, len, { type = 'sine', f = [440], pts, pn = 0, rev = 0 }) => { const o = x.createOscillator(); o.type = type; o.frequency.setValueAtTime(f[0], Math.max(0, t)); f.slice(1).forEach((v, i) => o.frequency.exponentialRampToValueAtTime(v, t + len * (i + 1) / (f.length - 1))); const g = env(t, pts || [[.004, .3], [len, 0]]); o.connect(g); out(pan(g, pn), rev); o.start(Math.max(0, t)); o.stop(t + len + .03); };
-  const K = {
-    whoosh(t, len, d = 1, hi = 1) { len = Math.max(.32, len); noise(t, len, { f: [260, 2600 * hi, 480], q: .9, pts: [[len * .42, .55], [len, 0]], pn: [-.7 * d, .7 * d], rev: .22 }); noise(t, len, { type: 'lowpass', f: [120, 420, 110], q: .6, pts: [[len * .45, .5], [len, 0]] }); noise(t + len * .15, len * .7, { type: 'highpass', f: [5200, 8200], q: .4, pts: [[len * .25, .09], [len * .7, 0]], pn: [-.4 * d, .4 * d] }); },
-    impact(t, a = 1) { tone(t, .55, { f: [128, 44, 36], pts: [[.004, .95 * a], [.12, .55 * a], [.55, 0]], rev: .12 }); noise(t, .09, { type: 'lowpass', f: [2600, 500], q: .5, pts: [[.002, .7 * a], [.09, 0]], rev: .4 }); noise(t, .025, { type: 'highpass', f: [3000], pts: [[.001, .35 * a], [.025, 0]] }); },
-    glitch(t, len) { const n = Math.round(len * 24) + 3; for (let i = 0; i < n; i++) { const a = hash(i * 3.1 + 5), b = hash(i * 7.7 + 1), u = t + a * len * .92, d = .012 + b * .045, pn = (hash(i * 5.3) - .5) * 1.6; if (b > .45) tone(u, d, { type: 'square', f: [70 * Math.pow(2, hash(i * 9.1) * 5.4)], pts: [[.001, .13], [d - .002, .13], [d, 0]], pn }); else noise(u, d, { type: b > .2 ? 'bandpass' : 'highpass', f: [1200 + a * 5200], q: 3, pts: [[.001, .34], [d - .002, .3], [d, 0]], pn: [pn, pn] }); } tone(t, len, { type: 'sawtooth', f: [48, 62], pts: [[.01, .1], [len * .8, .07], [len, 0]] }); },
-    hiss(t, len) { noise(t, len, { type: 'highpass', f: [1500, 3400], q: .3, pts: [[.01, .3], [len * .6, .2], [len, 0]] }); noise(t, len, { f: [420, 900, 300], q: 2, pts: [[.02, .3], [len, 0]] }); },
-    crt(t, len) { tone(t, .2, { f: [74, 42], pts: [[.003, .8], [.2, 0]] }); tone(t + .02, len, { f: [180, 5200, 9500], pts: [[.03, .045], [len, 0]] }); noise(t, len * .8, { type: 'highpass', f: [2400, 7200], pts: [[.006, .24], [len * .8, 0]] }); },
-    tick(t, i = 0) { tone(t, .07, { f: [1500 + i * 130, 1050 + i * 90], pts: [[.002, .2], [.07, 0]], rev: .1 }); noise(t, .014, { type: 'highpass', f: [4200], pts: [[.001, .16], [.014, 0]] }); },
-    blip(t, i = 0) { const n = [523, 659, 784, 1047, 1319][i % 5]; tone(t, .06, { type: 'square', f: [n], pts: [[.002, .11], [.05, .1], [.06, 0]] }); tone(t + .06, .11, { type: 'square', f: [n * 1.5], pts: [[.002, .11], [.11, 0]] }); },
-    arcade(t, up = 1) { [523, 659, 784, 1047].forEach((n, i, l) => tone(t + i * .06, .08, { type: 'square', f: [up ? n : l[3 - i]], pts: [[.002, .11], [.07, .09], [.08, 0]] })); },
-    beep(t, i = 0) { tone(t, .06, { f: [2100 + (i % 2) * 320], pts: [[.002, .16], [.05, .14], [.06, 0]] }); tone(t + .085, .05, { f: [2640], pts: [[.002, .12], [.05, 0]] }); },
-    paper(t, a = 1) { for (let i = 0; i < 9; i++) { const u = t + i * .017 + hash(i * 3 + t) * .012; noise(u, .034, { f: [2400 + hash(i + 4) * 3800], q: .8, pts: [[.003, (.36 - i * .03) * a], [.034, 0]], pn: [-.2 + i * .05, -.2 + i * .05] }); } noise(t, .16, { type: 'lowpass', f: [700, 240], pts: [[.008, .3 * a], [.16, 0]] }); },
-    chime(t, base = 880, a = 1) { [1, 1.5, 2, 3, 4.02].forEach((m, i) => tone(t + i * .035, 1.1 - i * .13, { f: [base * m], pts: [[.006, .13 * a / (1 + i * .5)], [1.1 - i * .13, 0]], pn: (i % 2 ? .4 : -.4), rev: .5 })); },
-    shutter(t) { noise(t, .02, { f: [3600], q: 1, pts: [[.001, .6], [.02, 0]] }); noise(t + .055, .03, { f: [2300], q: 1, pts: [[.001, .5], [.03, 0]], rev: .2 }); tone(t, .05, { f: [240, 120], pts: [[.002, .3], [.05, 0]] }); },
-    swell(t, len, base = 220) { [1, 1.498, 2, 2.52].forEach((m, i) => tone(t, len + .8, { type: i ? 'sine' : 'triangle', f: [base * m], pts: [[len * .8, .12 / (1 + i * .35)], [len + .8, 0]], pn: (i - 1.5) * .35, rev: .6 })); noise(t, len + .3, { f: [900, 3600, 1800], q: .6, pts: [[len * .8, .12], [len + .3, 0]], rev: .3 }); },
-    riffle(t, len, n = 9) { for (let i = 0; i < n; i++) { const u = t + len * .85 * Math.pow(i / n, .85); noise(u, .022, { f: [1900 + i * 170], q: 1.6, pts: [[.001, .4], [.022, 0]], pn: [-.5 + i / n, -.5 + i / n] }); tone(u, .03, { f: [420 + i * 26, 260], pts: [[.001, .14], [.03, 0]] }); } },
-    slice(t, len) { noise(t, len * .7, { type: 'highpass', f: [2600, 9000], q: .8, pts: [[len * .12, .42], [len * .7, 0]], pn: [-.8, .8], rev: .3 }); tone(t + .02, .5, { f: [4300, 5200], pts: [[.01, .06], [.5, 0]], rev: .5 }); K.whoosh(t, len * .8, 1, 1.7); },
-    shards(t, len) { for (let i = 0; i < 20; i++) { const a = hash(i * 2.7 + 3); tone(t + len * Math.pow(a, .6) * .9, .09 + a * .12, { f: [2300 + hash(i * 4.1) * 5200], pts: [[.001, .07], [.09 + a * .12, 0]], pn: (hash(i * 6.3) - .5) * 1.6, rev: .35 }); } K.whoosh(t, len, 1, 1.3); },
-    pop(t, up = 1) { tone(t, .1, { f: up ? [260, 860] : [760, 240], pts: [[.004, .42], [.1, 0]] }); noise(t, .012, { type: 'highpass', f: [2500], pts: [[.001, .14], [.012, 0]] }); },
-    hum(t, len) { tone(t, len + .25, { type: 'sawtooth', f: [120], pts: [[.01, .09], [len, .06], [len + .25, 0]] }); for (let i = 0; i < 5; i++) noise(t + len * hash(i * 4 + 1), .03, { f: [3000 + i * 700], q: 2, pts: [[.001, .4], [.03, 0]] }); },
-    drone(t, len) { tone(t, len + 1.1, { type: 'sine', f: [55, 52], pts: [[len * .5, .5], [len + 1.1, 0]], rev: .4 }); tone(t, len + 1.1, { type: 'triangle', f: [110, 104], pts: [[len * .6, .2], [len + 1.1, 0]], rev: .5 }); K.impact(t + .02, .5); },
-  };
-  return K;
-}
-// 每種轉場配什麼聲音；s 是轉場秒數
-const SFX = {
-  fade: (K, t, s, o) => K.swell(t, s, o ? 165 : 220), soft: (K, t, s, o) => { K.whoosh(t, s, o ? -1 : 1, .7); K.swell(t, s, o ? 196 : 262); }, focus: (K, t, s) => K.swell(t, s, 196),
-  left: (K, t, s, o) => K.whoosh(t, s * 1.1, o ? -1 : 1), right: (K, t, s, o) => K.whoosh(t, s * 1.1, o ? 1 : -1), side: (K, t, s, o) => K.whoosh(t, s * 1.1, o ? 1 : -1), nudge: (K, t, s) => K.whoosh(t, s, 1, .7), up: (K, t, s) => K.whoosh(t, s * 1.1, .4, 1.2), down: (K, t, s) => K.whoosh(t, s * 1.1, -.4, .8),
-  echo: (K, t, s) => { K.whoosh(t, s, 1); K.whoosh(t + s * .16, s, 1, 1.4); }, whip: (K, t, s, o) => { K.whoosh(t, s * .7, o ? -1 : 1, 1.6); if (!o) K.impact(t + s * .5, .35); }, zoomblur: (K, t, s, o) => { K.whoosh(t, s * .8, .3, 1.3); if (!o) K.impact(t + s * .32, .6); }, wipe: (K, t, s) => K.whoosh(t, s, 1, 1.2),
-  grow: (K, t, s, o) => K.pop(t, !o), stretch: (K, t, s, o) => { K.pop(t, !o); K.pop(t + .07, !o); }, punch: (K, t, s, o) => o ? K.whoosh(t, s) : K.impact(t + .03, .7), slam: (K, t, s, o) => { if (o) return K.whoosh(t, s); K.whoosh(t - .02, s * .4, 1, 1.4); K.impact(t + s * .3, 1); }, spin: (K, t, s) => { K.whoosh(t, s * .55, 1); K.whoosh(t + s * .3, s * .6, -1, 1.3); },
-  block: (K, t, s) => { K.whoosh(t, s * .55, 1, 1.4); K.whoosh(t + s * .4, s * .55, 1, 1); }, mask: (K, t, s, o) => K.riffle(t, s * .8, o ? 5 : 7), ribbon: (K, t, s) => { K.whoosh(t, s * .7, 1, 1.3); K.riffle(t + .04, s * .6, 7); }, tiles: (K, t, s) => K.riffle(t, s, 14), blinds: (K, t, s) => K.riffle(t, s * .9, 12), flip3d: (K, t, s) => { K.whoosh(t, s * .8, 1, .9); K.paper(t + s * .45, .5); },
-  lens: (K, t, s) => { K.whoosh(t, s * .9, .4, 1.5); K.chime(t + s * .3, 1175, .5); }, liquid: (K, t, s, o) => { K.whoosh(t, s, .5, .6); [0, .3, .55].forEach(d => K.pop(t + s * d, !o)); }, scan: (K, t, s) => { K.beep(t); K.hiss(t, s * .7); K.beep(t + s * .8, 1); }, shatter: (K, t, s, o) => { K.shards(t, s); if (!o) K.impact(t + s * .55, .45); },
-  glitch: (K, t, s) => K.glitch(t, s), rgb: (K, t, s) => { K.glitch(t, s * .5); K.whoosh(t, s, 1, 1.5); }, snow: (K, t, s) => K.hiss(t, s), signal: (K, t, s) => { K.hiss(t, s * .6); K.glitch(t + s * .15, s * .75); }, mosaic: (K, t, s, o) => K.arcade(t, !o), crt: (K, t, s) => K.crt(t, s),
-  slash: (K, t, s) => K.slice(t, s), split: (K, t, s, o) => { K.whoosh(t, s * .8, 1); K.whoosh(t, s * .8, -1); if (!o) K.impact(t + s * .5, .5); }, iris: (K, t, s, o) => K.whoosh(t, s, .2, o ? .6 : 1.2), dissolve: (K, t, s) => { K.hiss(t, s); K.chime(t + s * .4, 990, .35); }, flash: K => K, none: () => {},
+// 音效：真實錄音的音效庫（sounds.js）＋使用者自己的音檔。每個音都有「對點」秒數，疊的時候對準動作發生的那一刻。
+const SR = 48000;
+const WIND = s => 'whoosh-' + (s < .42 ? 'fast' : s < .8 ? 'medium' : 'slow') + '-soft'; // 風聲依動作長度挑快慢
+// 每種轉場自動配什麼：[進場, 退場]，每個音是 [代號, 落在轉場的幾成]；'~' = 風聲。退場不寫就用風聲
+const wind = [['~', .25]], windOut = [['~', .78]];
+const AUTO = {
+  fade: [wind], soft: [wind], left: [wind], right: [wind], side: [wind], nudge: [wind], up: [wind], down: [wind], echo: [wind], mask: [[['swipe-medium-soft', 0]]], focus: [[['appear-materialise', .5]], [['appear-dissolve', .1]]],
+  wipe: [[['swish-soft', .3]], [['swish-soft', .7]]], grow: [[['pop-medium-in', .25]], [['pop-medium-out', .3]]], stretch: [[['move-spring', .2]], [['pop-medium-out', .3]]], punch: [[['impact-medium-soft', .3]]], slam: [[['whoosh-fast-soft', .1], ['impact-heavy-firm', .3]]],
+  spin: [[['move-spin', .3]]], block: [[['swipe-fast-firm', 0], ['swipe-fast-soft', .45]], [['swipe-fast-soft', .2]]], ribbon: [[['swish-medium', .3]], [['swish-soft', .7]]], blinds: [[['mechanical-slider-light', .2]]], tiles: [[['foley-card-slide', .1], ['foley-card-touch', .8]], [['foley-card-slide', .2]]],
+  zoomblur: [[['move-zoom-in', .4]], [['move-zoom-out', .2]]], whip: [[['whoosh-fast-medium', .25]], [['whoosh-fast-soft', .75]]], lens: [[['~', .25], ['shimmer-short-soft', .5]]], liquid: [[['transform-morph', 0]], [['appear-dissolve', .1]]], flip3d: [[['appear-flip-quick', .6]]], iris: [[['move-zoom-in', .5]], [['move-zoom-out', .3]]],
+  scan: [[['digital-scan-subtle', 0]], [['digital-scan-subtle', 0]]], shatter: [[['foley-glass-slide', 0], ['foley-glass-touch', .75]], [['foley-glass-touch', .1], ['~', .7]]], split: [[['~', .25], ['impact-light-firm', .6]]], slash: [[['swish-medium', .45]], [['swish-soft', .6]]],
+  glitch: [[['digital-glitch-subtle', 0]], [['digital-glitch-subtle', .1]]], rgb: [[['digital-glitch-subtle', 0]], [['digital-glitch-subtle', .1]]], snow: [[['digital-static', 0]], [['digital-signal-drop', 0]]], signal: [[['digital-interference', 0]], [['digital-signal-drop', 0]]], mosaic: [[['digital-scramble', 0]], [['digital-blip-subtle', .2]]], crt: [[['digital-power-up', 0]], [['digital-power-down', 0]]],
+  dissolve: [[['appear-materialise', .5]], [['appear-dissolve', .1]]], flash: [[['mechanical-shutter-light', .05]], [['mechanical-shutter-light', .1]]], none: [[], []],
 };
-SFX.flash = (K, t) => K.shutter(t);
-// 有自己個性的風格，聲音優先跟風格走：[進場, 每個重點]
-const LOOK_SFX = { grace: [(K, t, s, o) => { K.swell(t, s, o ? 147 : 196); if (!o) K.chime(t + s * .6, 587, .6); }, (K, t, i) => K.chime(t, 784 + i * 98, .3)], joker: [(K, t, s, o) => { K.paper(t, .8); K.arcade(t + s * .3, !o); }, (K, t, i) => { K.riffle(t, .09, 3); K.blip(t + .03, i); }], under: [(K, t, s, o) => o ? K.blip(t, 0) : [0, .07, .14, .21, .28].forEach((d, i) => K.blip(t + d, i % 2)), (K, t) => K.blip(t, 1)], cabin: [(K, t, s, o) => { K.paper(t); if (!o) K.drone(t, s); }, (K, t) => K.paper(t, .7)], pixel: [(K, t, s, o) => K.arcade(t, !o), (K, t, i) => K.blip(t, i)], neon: [(K, t, s) => K.hum(t, s), (K, t, i) => K.tick(t, i)], souls: [(K, t, s) => K.drone(t, s), null], receipt: [(K, t, s) => K.riffle(t, s * 1.1, 16), (K, t) => K.riffle(t, .16, 4)], tape: [(K, t) => K.paper(t), (K, t) => K.paper(t, .6)], wanted: [(K, t, s, o) => { K.paper(t); if (!o) K.impact(t + s * .3, .7); }, (K, t) => K.paper(t, .6)], news: [null, (K, t) => K.paper(t, .6)], chat: [(K, t, s, o) => K.pop(t, !o), (K, t) => K.pop(t, 1)], hud: [null, (K, t, i) => K.beep(t, i)], tarot: [(K, t, s) => { K.paper(t + s * .2, .7); K.chime(t + s * .4, 784, .7); }, (K, t, i) => K.chime(t, 988 + i * 110, .35)] };
+// 有自己個性的風格：[進場, 每個重點, 退場]，空的就照轉場配
+const LOOK_AUTO = {
+  doc: [, 'click-hover-soft'], stone: [[['impact-heavy-soft', .4]], 'foley-wood-touch'], occult: [, 'foley-wood-touch'], item: [, 'mechanical-latch-light'], ink: [, 'foley-paper-touch'], grace: [[['boom-hit-soft', .3], ['shimmer-medium-soft', .6]], 'tone-ding-low'], souls: [[['boom-drop-soft', .3]], 'tone-ding-low'],
+  joker: [[['foley-card-slide', .1], ['foley-card-touch', .7]], 'foley-card-touch', [['foley-card-slide', .2]]], under: [[['digital-blip-clear', .1]], 'digital-blip-subtle', [['digital-blip-subtle', .3]]], cabin: [[['foley-paper-slide', .1], ['foley-wood-touch', .7]], 'foley-paper-touch', [['foley-paper-slide', .2]]], phantom: [, 'click-snap-soft'], punk: [, 'foley-paper-touch'], cyber: [, 'digital-blip-subtle'],
+  brutal: [[['pop-large-in', .25]], 'pop-small-in'], chrome: [[['~', .25], ['shimmer-short-bright', .5]], 'click-tap-soft'], neon: [[['digital-power-up', 0]], 'click-toggle-on-soft', [['digital-power-down', 0]]], comic: [[['impact-light-hard', .3]], 'pop-small-in'], arena: [, 'tone-step-#'], hud: [, 'digital-blip-subtle'], chat: [[['notification-message-in-soft', .2]], 'notification-message-in-soft', [['notification-message-out-soft', .2]]],
+  receipt: [[['foley-paper-slide', .1]], 'data-tick'], sumi: [[['writing-marker-draw', 0]], 'writing-marker-tick'], tarot: [[['appear-flip-quick', .5]], 'foley-card-touch'], wanted: [[['foley-paper-slide', .1], ['impact-light-firm', .7]], 'foley-paper-touch'], news: [[['props-page-turn', .3]], 'foley-paper-touch'], vhs: [, 'mechanical-switch-light'], pixel: [, 'digital-blip-clear'],
+  blueprint: [[['writing-pencil-draw', 0]], 'writing-pencil-tick'], tape: [[['props-tape', .1]], 'foley-paper-touch'], cat: [, 'pop-small-in'], glass: [, 'pop-small-in'], swiss: [, 'click-tap-medium'],
+};
+function autoSound(A, side) { // 自動配音會用到的音：進退場回傳 [[代號, 幾成]…]，重點回傳代號
+  const l = LOOK_AUTO[A.look] || [], fit = v => v.map(([n, f]) => [n === '~' ? WIND(A.speed) : n, f]);
+  if (side === 'item') return l[1] || 'pop-small-in';
+  if (side === 'in') return fit(A.autoIn && l[0] || AUTO[A.in]?.[0] || wind); return fit(A.autoOut && l[2] || AUTO[A.out]?.[1] || (A.out === 'none' ? [] : windOut));
+}
+const lufsish = b => { // 自己的音檔先量最大聲的 0.15 秒，拉到跟內建音效差不多大
+  const n = b.sampleRate * .15 | 0, L = b.getChannelData(0), R = b.numberOfChannels > 1 ? b.getChannelData(1) : L; let best = 0, peak = 0;
+  for (let i = 0; i < L.length; i += n >> 1) { let e = 0; const m = Math.min(L.length, i + n); for (let j = i; j < m; j++) { e += L[j] * L[j] + R[j] * R[j]; const p = Math.max(Math.abs(L[j]), Math.abs(R[j])); if (p > peak) peak = p; } best = Math.max(best, Math.sqrt(e / 2 / n)); }
+  return { gain: best ? Math.min(.11 / best, .9 / peak, 6) : 1, peak };
+};
+const lead = (b, peak) => { const L = b.getChannelData(0), R = b.numberOfChannels > 1 ? b.getChannelData(1) : L; let i = 0; while (i < L.length && Math.abs(L[i]) < peak * .02 && Math.abs(R[i]) < peak * .02) i++; return Math.max(0, i / b.sampleRate - .005); }; // 開頭的空白
+const myInfo = new WeakMap(), mine = b => { if (!myInfo.has(b)) { const m = lufsish(b); myInfo.set(b, { gain: m.gain, lead: lead(b, m.peak) }); } return myInfo.get(b); };
 
-async function renderSfx(A, o) { // o: { items 是否要重點音, volume, inBuf, outBuf 自訂音檔 }
-  const len = Math.ceil(A.dur * SR), x = new OfflineAudioContext(2, len, SR), master = x.createGain(), wet = x.createGain(), rev = x.createConvolver(), ir = new AudioBuffer({ length: SR * .9 | 0, numberOfChannels: 2, sampleRate: SR });
-  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (hash(i * .731 + ch * 97) * 2 - 1) * Math.pow(1 - i / d.length, 3.2); }
-  rev.buffer = ir; const rg = x.createGain(); rg.gain.value = .35; wet.connect(rev).connect(rg).connect(master); master.connect(x.destination);
-  const K = kit(x, master, wet), mine = LOOK_SFX[A.look] || [], s = A.speed, end = A.dur - s, file = (b, t) => { const n = x.createBufferSource(), g = x.createGain(); g.gain.value = .9; n.buffer = b; n.connect(g).connect(master); n.start(t); };
-  if (o.inBuf) file(o.inBuf, 0); else if (A.in !== 'none') (A.autoIn && mine[0] || SFX[A.in] || SFX.fade)(K, 0, s, false);
-  if (o.items) A.items.forEach((_, i) => { const t = A.itemAt(i); if (t < end) (mine[1] || (mine[1] === null ? () => {} : (k, u, n) => k.tick(u, n)))(K, t, i); });
-  if (o.outBuf) file(o.outBuf, end); else if (A.out !== 'none') (A.autoOut && mine[0] || SFX[A.out] || SFX.fade)(K, end, s, true);
+// pick(side) → 'none'｜''（自動）｜'lib:代號'｜'my:檔名'；load(id) → AudioBuffer。回傳 48k 立體聲，長度等於字卡
+async function renderSfx(A, { pick, load, volume = 1 }) {
+  const s = A.speed, end = A.dur - s, plan = [], add = (id, t, len) => plan.push({ id, t, len });
+  for (const [side, t0] of [['in', 0], ['out', end]]) {
+    const v = pick(side); if (v === 'none') continue;
+    if (v) add(v, t0 + (v.startsWith('my:') || SOUNDS[v.slice(4)][4] ? 0 : s * (side === 'in' ? .25 : .5)), 0); else for (const [n, f] of autoSound(A, side)) add('lib:' + n, t0 + s * f, s * (1 - f) + .25);
+  }
+  const vi = pick('item'); if (vi !== 'none') A.items.forEach((_, i) => { const t = A.itemAt(i) + .06; if (t < end) add((vi || 'lib:' + autoSound(A, 'item')).replace('#', i % 5 + 1), t, 0); });
+  const len = Math.ceil(A.dur * SR), x = new OfflineAudioContext(2, len, SR);
+  for (const q of plan) {
+    const b = await load(q.id), my = q.id.startsWith('my:'), d = my ? null : SOUNDS[q.id.slice(4)], at = my ? 0 : d[2], skip = my ? mine(b).lead : 0;
+    const n = x.createBufferSource(), g = x.createGain(), t = q.t - at, off = skip + Math.max(0, -t), t1 = Math.max(0, t); if (off >= b.duration) continue;
+    n.buffer = b; g.gain.value = volume * (my ? mine(b).gain : 1); n.connect(g).connect(x.destination); n.start(t1, off);
+    if (d?.[4] && q.len) { const z = q.t + q.len; g.gain.setValueAtTime(g.gain.value, z); g.gain.linearRampToValueAtTime(0, z + .12); n.stop(z + .13); } // 跟著動作跑的聲音，動作停了就收掉
+  }
   const b = await x.startRendering(); let peak = 0; for (let ch = 0; ch < 2; ch++) for (const v of b.getChannelData(ch)) if (Math.abs(v) > peak) peak = Math.abs(v);
-  const g = peak ? o.volume / peak : 0, fade = Math.min(1200, len); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] *= g * Math.min(1, (len - i) / fade); }
+  const g = peak > .89 ? .89 / peak : 1, fade = Math.min(SR * .12 | 0, len); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] *= g * Math.min(1, (len - i) / fade); }
   return b;
 }
 function wavBytes(b, samples) { // 補齊或截到指定長度的 16-bit WAV

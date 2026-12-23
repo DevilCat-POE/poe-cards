@@ -8,6 +8,7 @@ poe_cards.py — 流亡黯道 字卡工坊
   pythonw poe_cards.py               開啟工具
   python  poe_cards.py --no-window   只開伺服器（測試用）
 """
+import base64
 import json
 import os
 import re
@@ -24,13 +25,14 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 APP = "poe-cards"
 PORT = int(os.environ.get("POE_CARDS_PORT", "47831"))
 BASE = Path(__file__).resolve().parent
 WEB = BASE / "web"
 PROJECTS = BASE / "個人專案"
 SETTINGS = BASE / "使用者設定.json"
+MY_SOUNDS = BASE / "個人音效"  # 使用者自己的音檔，所有專案共用
 FAVORITES = BASE / "個人最愛.json"
 TOKEN = secrets.token_urlsafe(24)
 WIN = os.name == "nt"
@@ -245,6 +247,44 @@ def api_sound(q, body):  # 先收音效，開始轉檔時再一起合進影片
     return {"id": sid}
 
 
+AUDIO = (".wav", ".mp3", ".ogg", ".m4a", ".aac", ".flac", ".opus", ".webm")
+
+
+def my_sounds():
+    return sorted(p.name for p in MY_SOUNDS.iterdir() if p.suffix.lower() in AUDIO) if MY_SOUNDS.is_dir() else []
+
+
+def my_sound(name):
+    if name not in my_sounds():  # 只認資料夾裡真的有的檔名
+        raise ValueError(f"找不到音檔「{name}」")
+    return MY_SOUNDS / name
+
+
+def api_sound_save(q, body):
+    src = Path(q["name"])
+    ext = src.suffix.lower()
+    if ext not in AUDIO:
+        raise ValueError("只支援 WAV、MP3、OGG、M4A、FLAC")
+    MY_SOUNDS.mkdir(exist_ok=True)
+    stem = safe_name(src.stem)
+    dst, n = MY_SOUNDS / (stem + ext), 2
+    while dst.exists() and dst.read_bytes() != body:  # 同名不同檔就加編號
+        dst, n = MY_SOUNDS / f"{stem}_{n}{ext}", n + 1
+    dst.write_bytes(body)
+    return {"name": dst.name}
+
+
+def api_sound_del(q, body):
+    my_sound(q["name"]).unlink()
+    return {"names": my_sounds()}
+
+
+def api_sound_folder(q, body):
+    MY_SOUNDS.mkdir(exist_ok=True)
+    open_path(MY_SOUNDS)
+    return {}
+
+
 def api_fav_save(q, body):
     write_json(FAVORITES, json.loads(body))
     return {}
@@ -255,7 +295,8 @@ def api_frame(q, body):
     if len(body) != r["size"]:
         raise ValueError("畫格大小不對")
     try:
-        r["proc"].stdin.write(body)
+        for _ in range(max(1, min(60, int(q.get("n", 1))))):  # 停留段同一格重複寫
+            r["proc"].stdin.write(body)
     except OSError:
         render_end(q["id"])
     return {}
@@ -289,7 +330,8 @@ def api_restart(q, body):
 
 API = {
     "state": api_state, "settings": api_settings, "project-load": api_project_load, "project-save": api_project_save,
-    "png": api_png, "sound": api_sound, "fav-load": lambda q, b: read_json(FAVORITES, {}), "fav-save": api_fav_save, "frame": api_frame, "restart": api_restart,
+    "png": api_png, "sound": api_sound, "sound-list": lambda q, b: {"names": my_sounds()}, "sound-save": api_sound_save, "sound-del": api_sound_del, "sound-folder": api_sound_folder,
+    "sound-load": lambda q, b: {"data": base64.b64encode(my_sound(q["name"]).read_bytes()).decode()}, "fav-load": lambda q, b: read_json(FAVORITES, {}), "fav-save": api_fav_save, "frame": api_frame, "exists": lambda q, b: {"found": [bool(p) and Path(p).is_file() for p in json.loads(b)]}, "restart": api_restart,
     "render-start": lambda q, b: {"id": render_start(q)},
     "render-end": lambda q, b: render_end(q["id"]),
     "render-cancel": lambda q, b: render_end(q["id"], cancel=True),
