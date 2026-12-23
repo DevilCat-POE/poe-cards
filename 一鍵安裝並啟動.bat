@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title 流亡黯道 字卡工坊 — 安裝與啟動
+title 流亡黯道 綜藝工坊 — 安裝與啟動
 cd /d "%~dp0"
 
 set "PYEXE="
@@ -33,10 +33,10 @@ winget install -e --id Gyan.FFmpeg --accept-source-agreements --accept-package-a
 :haveff
 if exist ".venv\shortcut.flag" goto launch
 set "SC_DIR=%~dp0"
-set "SC_NAME=流亡黯道字卡工坊"
+set "SC_NAME=流亡黯道綜藝工坊"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=$env:SC_DIR; $s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'), $env:SC_NAME + '.lnk')); $s.TargetPath=Join-Path $d '.venv\Scripts\pythonw.exe'; $s.Arguments='poe_cards.py'; $s.WorkingDirectory=$d; $s.IconLocation=Join-Path $d 'cards.ico'; $s.Save()" >nul 2>nul
 echo ok> ".venv\shortcut.flag"
-echo 已在桌面建立捷徑「流亡黯道字卡工坊」，之後可以直接點它開啟。
+echo 已在桌面建立捷徑「流亡黯道綜藝工坊」，之後可以直接點它開啟。
 
 :launch
 start "" ".venv\Scripts\pythonw.exe" poe_cards.py

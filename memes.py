@@ -161,7 +161,11 @@ def info(ff, mid, cache, nowin, sim=.15):
     return d
 
 
-def command(ff, m, src, d, back, cap, out, mp4):
+WEBM = ["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "20", "-deadline", "realtime", "-cpu-used", "6", "-row-mt", "1", "-auto-alt-ref", "0"]
+AUDIO_CODEC = {"mp4": ["-c:a", "aac", "-b:a", "256k"], "mov": ["-c:a", "pcm_s16le"], "webm": ["-c:a", "libopus", "-b:a", "160k"]}
+
+
+def command(ff, m, src, d, back, cap, out, kind):
     """組出 ffmpeg 指令。m：x y w（裁切後素材在 1920 畫面上的位置）、t0、len、loop、in、out、vol、fps、sim"""
     fps, ln, T = int(m["fps"]), float(m["len"]), .24
     bx, by, bw, bh = d["box"]
@@ -213,8 +217,8 @@ def command(ff, m, src, d, back, cap, out, mp4):
     maps = ["-map", "[v]"]
     if d["audio"] and float(m.get("vol", 1)) > 0:  # 迷因的音量差很多，先拉到差不多再乘上使用者的音量
         g.append(f"[0:a]asetpts=PTS-STARTPTS,loudnorm=I=-20:TP=-3:LRA=11,aresample=48000,volume={float(m['vol']):.2f},alimiter=limit=0.9:level=0,afade=t=in:d=0.01,afade=t=out:st={max(0, ln - .12):.3f}:d=0.12,apad,atrim=0:{ln:.3f},aformat=channel_layouts=stereo[s]")
-        maps += ["-map", "[s]", *(["-c:a", "aac", "-b:a", "256k"] if mp4 else ["-c:a", "pcm_s16le"])]
-    codec = ["-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] if mp4 else \
+        maps += ["-map", "[s]", *AUDIO_CODEC[kind]]
+    codec = ["-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] if kind == "mp4" else WEBM if kind == "webm" else \
         ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "8", "-qscale:v", "9", "-vendor", "apl0"]
     return cmd + ["-filter_complex", ";".join(g), *maps, *codec, "-r", str(fps), "-t", f"{ln:.3f}",
                   "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", str(out)]

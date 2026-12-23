@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
-<title>流亡黯道 字卡工坊</title>
+<title>流亡黯道 綜藝工坊</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" sizes="256x256" href="ui/cards256.png"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css">
 </head><body>
 <header>
-<img src="ui/cards256.png" alt=""><div><h1>流亡黯道　字卡工坊</h1><p>Path of Exile · 影片字卡產生器</p></div>
+<img src="ui/cards256.png" alt=""><div><h1>流亡黯道　綜藝工坊</h1><p>Path of Exile · 字卡、貼圖、動態特效</p></div>
 <label>影片名稱<input id="project" value="範例"></label><label>舊專案<select id="open"><option value="">開啟…</option></select></label>
 <div class="ver"><b id="ver"></b><button class="link" id="updCheck">檢查更新</button></div>
 </header>
@@ -19,13 +19,15 @@
 <p class="tip" id="tip"></p>
 <div id="sideBox"><label>這張放哪邊<select id="cardSide"><option value="">跟整支影片一樣</option><option value="left">左邊</option><option value="right">右邊</option></select></label></div>
 <div id="varBox"><label>油墨遠征的版本<select id="va"></select></label><button id="varOpen">看圖挑版本…</button><button id="vsNext">花瓣換位置</button></div>
-<div id="lenBox"><label>這張停留幾秒<input id="cardLen" type="number" min="1" max="60" step="0.1"></label></div>
+<div id="lenBox"><label>這張停留幾秒<input id="cardLen" type="number" min="1" max="60" step="0.1"></label><label>影片時間<input id="cardT" placeholder="例如 1:23，可留空"></label></div>
+<div id="posBox" hidden><p class="tip">在右邊的預覽上直接拖曳移動，或點一格快速擺放。</p><div id="spotRow"><label>怎麼標<select id="spotKind"></select></label></div><div class="posrow"><div id="posGrid" role="group" aria-label="放在畫面哪裡"></div><button id="posReset">回到預設位置</button></div></div>
 <div id="memeBox" hidden><label>從第幾秒開始<input id="mT0" type="number" min="0" step="0.1"></label><label class="chk"><input type="checkbox" id="mLoop">不夠長就重複播</label><label>怎麼進場<select id="mIn"></select></label><label>怎麼退場<select id="mOut"></select></label><label>音量 <span id="mVolN"></span><input id="mVol" type="range" min="0" max="200" step="5"></label><label>去背強度 <span id="mSimN"></span><input id="mSim" type="range" min="4" max="40"></label></div>
 <div id="z2Box"><label for="z2"><span><span id="z2Name"></span> <b id="z2Num"></b></span></label><input id="z2" type="range" min="60" max="250" step="5" value="100"><button id="z2Reset">還原</button><button id="z2All" title="套用到同一種字卡">同種類都套用</button></div>
 <div class="row"><button id="markOne">智能畫重點</button><button id="markAll">整支影片畫重點</button></div>
 <div class="row four"><button id="mvUp">往前</button><button id="mvDown">往後</button><button id="dup">複製</button><button id="del">刪除</button></div>
 <button id="nextCard" class="go">接著做下一張</button>
 <button id="srtOpen">丟字幕檔，一鍵產生字卡…</button>
+<button id="vioOpen">動態元件和綜藝橋段…</button>
 <button id="stkOpen">綜藝貼圖和迷因…</button>
 <button id="bulkOpen">一次貼上整支影片的字卡…</button>
 </section>
@@ -47,11 +49,12 @@
 <div class="row"><button id="sndOpen">挑音效、上傳音檔…</button><button id="sndPlay">試聽選到的字卡</button></div></div>
 </section>
 <section><h2>輸出</h2>
-<label>影片格式<select id="format"><option value="mov">MOV 透明底（疊在遊戲畫面上用這個）</option><option value="green">MP4 綠幕（剪輯時去背）</option><option value="view">MP4 疊在預覽背景上</option><option value="black">MP4 黑底</option></select></label>
+<label>影片格式<select id="format"><option value="mov">MOV 透明底（疊在遊戲畫面上用這個）</option><option value="webm">WebM 透明底（OBS 直播用）</option><option value="green">MP4 綠幕（剪輯時去背）</option><option value="view">MP4 疊在預覽背景上</option><option value="black">MP4 黑底</option></select></label>
 <p class="tip" id="fmtTip"></p>
 <label class="chk"><input type="checkbox" id="onlyNew" checked>沒改過的字卡不重新輸出</label>
 <div class="row"><button class="go" id="allMov">全部輸出影片</button><button class="go" id="allPng">全部輸出 PNG</button></div>
 <button id="mkLine" title="把有時間的字卡照影片時間排成一條時間軸">做成達文西時間軸（.fcpxml）</button>
+<button id="chapters">複製 YouTube 章節</button>
 <progress id="bar" max="1" value="0" hidden></progress><button id="stop" class="danger" hidden>停止</button>
 <button id="folder">打開輸出資料夾</button><p id="msg" role="status"></p>
 <details><summary>更多設定</summary>
@@ -65,17 +68,18 @@
 <dialog id="vars" class="pickdlg"><h2>油墨遠征：看圖挑版本</h2><div class="galbar"><p class="tip">同一套美術，換裝飾和構圖。點圖套用。</p><label class="chk"><input type="radio" name="varTo" value="one" checked>只套用這張</label><label class="chk"><input type="radio" name="varTo" value="all">所有油墨遠征的字卡</label><button id="varMix">自動輪流分配</button><button id="varShake">花瓣全部換位置</button><button id="varClose">關閉</button></div><div id="varGrid" class="pickgrid"></div></dialog>
 <dialog id="srt" class="pickdlg"><h2>從字幕檔產生字卡</h2><div class="srtbar">
 <div class="row3"><button class="go" id="srtPick">選字幕檔</button><span id="srtName"></span><button id="srtClose">關閉</button></div>
-<div class="row3"><button class="go" id="srtGo">一鍵產生整支影片的字卡</button><select id="srtDense" aria-label="要多少"><option value="few">少量，只做重點</option><option value="mid">標準</option><option value="many" selected>大量，我自己刪</option></select><label class="chk"><input type="checkbox" id="srtFun" checked>也放貼圖和迷因</label><span id="srtHow"></span></div>
-<div class="row3"><button id="srtAi">用 AI 挑</button><button id="srtCopy">複製給 Claude</button><button id="srtLocal">用規則挑</button></div>
+<div class="row3"><button class="go" id="srtGo">一鍵產生整支影片的字卡</button><select id="srtDense" aria-label="要多少"><option value="few">少量，只做重點</option><option value="mid" selected>標準</option><option value="many" >大量，我自己刪</option></select><label class="chk"><input type="checkbox" id="srtFun" checked>也放貼圖和迷因</label><span id="srtHow"></span></div>
+<div class="row3"><button id="srtAi">用 AI 挑</button><button id="srtCopy">複製給 Claude</button><button id="srtLocal">離線規則挑（草稿）</button></div>
 <div class="row3"><textarea id="srtPaste" rows="2" placeholder="用「複製給 Claude」的話，把回覆整段貼在這裡" aria-label="Claude 的回覆"></textarea><button id="srtUse">讀取回覆</button></div>
-<details id="aiBox"><summary>AI 金鑰設定</summary><p class="tip">按「用 AI 挑」時，字幕文字會送到你選的服務，費用算在你的金鑰。金鑰只存在你的電腦，不會上傳，更新也不會動到。</p><div class="row3"><select id="aiWho" aria-label="AI 服務"><option value="deepseek">DeepSeek</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="claude">Claude</option></select><input id="aiKey" type="password" autocomplete="off" aria-label="金鑰"><button id="aiSave">儲存</button><button id="aiFromSub">沿用字幕工坊的設定檔</button></div></details>
+<details id="aiBox"><summary>AI 設定</summary><p class="tip" id="ccTip">直接用你的 Claude 帳號，用量算在你的訂閱額度，不另外收費。字幕文字會送給 Claude。第一次要安裝官方的 Claude Code 並登入一次，登入在 Claude 自己的畫面完成，這個工具碰不到你的帳號。</p><p class="tip" id="keyTip">按「用 AI 挑」時，字幕文字會送到你選的服務，費用算在你的金鑰。金鑰只存在你的電腦，不會上傳，更新也不會動到。還沒有金鑰的話，<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">到 Google AI Studio 申請</a>最快。免費額度的內容會被 Google 拿去改善產品，介意的話用付費方案或別家。</p><div class="row3"><select id="aiWho" aria-label="AI 服務"><option value="claudecode">Claude（用你的 Claude 帳號，不用金鑰）</option><option value="gemini">Google Gemini（有免費額度）</option><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="claude">Claude API 金鑰</option></select><input id="aiKey" type="password" autocomplete="off" aria-label="金鑰"><input id="aiModel" placeholder="模型名稱（留空自動選）" aria-label="模型名稱"><button id="aiSave">儲存</button><button id="ccSetup">安裝並登入 Claude</button><button id="aiFromSub">沿用字幕工坊的設定檔</button></div></details>
 <div class="row3"><button class="go" id="srtAdd" disabled>加入勾選的字卡（0）</button><button id="srtAll">全選／全不選</button><p id="srtMsg" class="tip" role="status"></p></div></div><div id="srtGrid" class="pickgrid"></div></dialog>
-<dialog id="stk" class="pickdlg"><h2>綜藝貼圖和迷因</h2><div class="galbar"><label>看哪一種<select id="stkKind"><option value="">全部</option><option value="sym">綜藝符號</option><option value="emo">表情</option><option value="video">我的迷因影片</option><option value="image">我的圖片</option><option value="audio">我的音檔</option></select></label><label>搜尋<input id="stkFind" placeholder="例如：問號、damage"></label><label>放到哪裡<select id="stkTo"><option value="new">做成新的一張</option><option value="card">加到選到的字卡上</option></select></label><button id="memeDir">換迷因資料夾</button><button id="stkClose">關閉</button></div><div id="stkGrid" class="pickgrid stkgrid"></div><p id="stkMsg" class="tip" role="status"></p></dialog>
+<dialog id="stk" class="pickdlg"><h2>綜藝貼圖和迷因</h2><div class="galbar"><label>看哪一種<select id="stkKind"><option value="">全部</option><option value="sym">綜藝符號</option><option value="cat">貓貓表情</option><option value="video">我的迷因影片</option><option value="image">我的圖片</option><option value="audio">我的音檔</option></select></label><label>搜尋<input id="stkFind" placeholder="例如：傻眼、damage"></label><label>放到哪裡<select id="stkTo"><option value="new">做成新的一張</option><option value="card">加到選到的字卡上</option></select></label><button id="memeDir">換迷因資料夾</button><button id="stkClose">關閉</button></div><div id="stkGrid" class="pickgrid stkgrid"></div><p id="stkMsg" class="tip" role="status"></p></dialog>
+<dialog id="vio" class="pickdlg"><h2>動態元件和綜藝橋段</h2><div class="galbar"><p class="tip">用現在的風格配色。滑鼠移上去看動態，點一下就放進影片。</p><button id="vioClose">關閉</button></div><div id="vioGrid" class="pickgrid"></div></dialog>
 <dialog id="mvs" class="pickdlg"><h2>看動態挑轉場</h2><div class="galbar"><p class="tip">滑鼠移上去看動態，點一下就套用並試聽。</p><label class="chk"><input type="checkbox" class="favOnly">只看我的最愛</label><label>套用到<select id="mvWhen"><option value="both">進場和退場</option><option value="in">只有進場</option><option value="out">只有退場</option></select></label><label>範圍<select id="mvTo"><option value="all">整支影片</option><option value="one">只有這張</option></select></label><button id="mvClose">關閉</button></div><div id="mvGrid" class="pickgrid"></div></dialog>
 <dialog id="snds" class="pickdlg"><h2>挑音效</h2><div class="galbar"><label>換掉哪個聲音<select id="sndSlot"><option value="in">進場</option><option value="item">每個重點</option><option value="out">退場</option></select></label><label>範圍<select id="sndTo"><option value="all">整支影片</option><option value="one">只有這張</option></select></label><label>搜尋<input id="sndFind" placeholder="例如：風聲、紙、故障"></label><label class="chk"><input type="checkbox" class="favOnly">只看我的最愛</label><button class="go" id="sndUp">上傳自己的音檔</button><button id="sndFolder">我的音效資料夾</button><button id="sndClose">關閉</button></div><div id="sndGrid" class="pickgrid sndgrid"></div><p id="sndMsg" class="tip" role="status"></p></dialog>
 <dialog id="favs" class="pickdlg"><h2>我的字卡</h2><div class="galbar"><p class="tip">在字卡下面按「收藏」就會存到這裡，每支影片都能拿來用。點一下就加進這支影片。</p><button id="favClose">關閉</button></div><div id="favGrid" class="pickgrid"></div></dialog>
 <dialog id="bulk"><h2>一次貼上整支影片的字卡</h2><p class="tip">每張開頭用 [直] [橫] [大字] [條] [圖] 標記，看到標記就是新的一張。重點之間空一行；整張都沒空行的話，就當一行一個重點。沒改到的字卡會保留圖片。</p><textarea id="bulkText" spellcheck="false" aria-label="全部字卡的文字"></textarea><div class="row three"><button id="prompt">複製「請 Claude 寫字卡」的指令</button><button id="bulkCancel">取消</button><button class="go" id="bulkOk">套用</button></div></dialog>
 <input type="file" id="pick" accept="image/*" multiple hidden><input type="file" id="viewFile" accept="image/*" hidden><input type="file" id="bgFile" accept="image/*" hidden><input type="file" id="srtFile" accept=".srt,.vtt,.sbv,.txt" hidden><input type="file" id="aiFile" accept=".json" hidden><input type="file" id="sndFile" accept="audio/*" multiple hidden>
 <script>const TOKEN = '__TOKEN__';</script>
-<script src="bg.js"></script><script src="cards.js"></script><script src="styles2.js"></script><script src="styles3.js"></script><script src="styles4.js"></script><script src="styles5.js"></script><script src="styles6.js"></script><script src="styles7.js"></script><script src="terms.js"></script><script src="mark.js"></script><script src="anim.js"></script><script src="moves.js"></script><script src="sounds.js"></script><script src="sfx.js"></script><script src="stickers.js"></script><script src="srt.js"></script><script src="app.js"></script>
+<script src="bg.js"></script><script src="cards.js"></script><script src="styles2.js"></script><script src="styles3.js"></script><script src="styles4.js"></script><script src="styles5.js"></script><script src="styles6.js"></script><script src="styles7.js"></script><script src="terms.js"></script><script src="mark.js"></script><script src="anim.js"></script><script src="moves.js"></script><script src="sounds.js"></script><script src="sfx.js"></script><script src="motion.js"></script><script src="styles8.js"></script><script src="stickers.js"></script><script src="srt.js"></script><script src="app.js"></script>
 </body></html>

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-updater.py — 從 GitHub 自動更新字卡工坊
+updater.py — 從 GitHub 自動更新綜藝工坊
 
 流程：
   1. 讀取 GitHub 上的 version.json，比較版號
@@ -184,7 +184,7 @@ def apply_update(info, progress=None, log=print):
 
 
 def _cli():
-    print(f"字卡工坊更新程式　目前版本 v{local_version()}")
+    print(f"綜藝工坊更新程式　目前版本 v{local_version()}")
     try:
         info = check()
     except Exception as e:

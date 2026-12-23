@@ -18,10 +18,10 @@ function readCard(text) {
     return at > 0 && at < 15 && (body.some(k => k.ch.trim()) || more.length) ? { head: rich(cs.slice(0, at)), body: [rich(body).trim(), ...more].filter(Boolean).join('\n') } : { head: '', body: p };
   }) };
 }
-const isList = style => style === 'panel' || style === 'wide';
+const isList = style => ['panel', 'wide', 'versus', 'rank', 'steps', 'notice'].includes(style); // 空一行分一項的種類
 const eachLine = (style, text) => { const [t = '', ...l] = text.split('\n').map(s => s.trim()).filter(Boolean); return !l.length ? t : t + '\n' + l.join(isList(style) ? '\n\n' : '\n'); }; // 舊寫法：一行一個重點
 function parseCards(text, def) { // 一次貼上：[直] 這類標記開始新的一張。卡裡面沒有空行的話，就當一行一個重點
-  text = text.replace(/\r/g, ''); const TAG = /^\s*[\[［【](直|橫|大字|條|貼圖|迷因|圖)(?:\s*@?((?:\d+:)?\d{1,2}:\d{2}))?[\]］】][ \t]*/; text = text.replace(/^```.*$/gm, '');
+  text = text.replace(/\r/g, ''); const TAG = new RegExp(`^\\s*[\\[［【](${Object.keys(TAGS).join('|')})(?:\\s*@?((?:\\d+:)?\\d{1,2}:\\d{2}))?[\\]］】][ \\t]*`); text = text.replace(/^```.*$/gm, '');
   if (!text.split('\n').some(l => TAG.test(l))) return text.split(/\n\s*\n/).filter(b => b.trim()).map(b => { const t = eachLine(def, b); return { style: def, text: t, ...readCard(t) }; });
   const out = []; for (const l of text.split('\n')) { const m = TAG.exec(l); if (m) out.push({ style: TAGS[m[1]], t: m[2] ? m[2].split(':').reduce((a, b) => a * 60 + +b, 0) : null, raw: [l.slice(m[0].length)] }); else if (out.length) out.at(-1).raw.push(l); else if (l.trim()) out.push({ style: def, raw: [l] }); }
   return out.map(({ style, raw, t: at }) => { let t = raw.map(s => s.trim()).join('\n').trim().replace(/\n{3,}/g, '\n\n'); t = isList(style) && /\n\n/.test(t) ? t.replace(/\n+/, '\n') : eachLine(style, t); return { style, t: at ?? null, text: t, ...readCard(t) }; });
@@ -317,14 +317,15 @@ function paper(c, x, y, w, h, col, deg, seed, inside) { // 剪得不太直的紙
 // opt: bg 石紋、head 門楣、images 自由擺放的圖片、look 風格、side 左右、icons 圖示、popFont 大字字型、part（null 全部｜'bg'｜第幾個重點）
 async function drawCard(cv, card, opt) {
   const txt = plain([card.title, ...card.lines].join('')) || '字';
-  await Promise.allSettled([F.serif(40), F.sans(40, 400), F.sans(40), F.sans(40, 900), F.round(40), F.pixel(40)].map(f => document.fonts.load(f, txt + 'PLAYSP0123:')));
+  await Promise.allSettled([F.serif(40), F.sans(40, 400), F.sans(40), F.sans(40, 900), F.round(40), F.pixel(40)].map(f => document.fonts.load(f, txt + 'PLAYSP0123456789:.,%+-×倍萬億現在已之前後')));
   cv.width = W; cv.height = H; const c = cv.getContext('2d'), part = opt.part ?? null;
   paperLook = PAPERS.includes(card.look || opt.look); hotLog = opt.hots || null;
   const own = card.style === 'pop' && opt.popFont, keep = { ...F };
   if (own) for (const n of ['sans', 'serif', 'round', 'pixel']) F[n] = s => `900 ${s}px "${opt.popFont}", "Noto Sans TC", sans-serif`;
   const gate = (hit, fn) => { if (part === null || hit) { c.save(); fn(); c.restore(); } };
   try {
-    if (card.style === 'stick' || card.style === 'meme') gate(part === 'bg', () => caption(c, card));
+    if (isMotion(card.style)) gate(part === 'bg', () => planOf(card, opt).paint(c, 1e6));
+    else if (card.style === 'stick' || card.style === 'meme') gate(part === 'bg', () => caption(c, card));
     else if (card.style !== 'image') (STYLES[card.look || opt.look] || STYLES.doc)[card.style]({ c, card, z2: card.z2 || 1, va: card.va || 0, vs: card.vs || 0, bg: opt.bg, head: opt.head, icons: opt.icons || [], left: opt.side === 'left',
       base: fn => gate(part === 'bg', fn), item: (i, fn) => gate(part === i, fn) });
     if (part === null) for (const m of opt.images || []) c.drawImage(m.img, m.x, m.y, m.w, m.w * m.img.height / m.img.width);

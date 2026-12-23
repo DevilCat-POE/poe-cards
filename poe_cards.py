@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-poe_cards.py — 流亡黯道 字卡工坊
+poe_cards.py — 流亡黯道 綜藝工坊
 
 在本機開一個只有自己連得到的小伺服器，再用 Edge／Chrome 的應用程式視窗打開介面。
 畫面由瀏覽器繪製；存檔、轉 MOV、自動更新由這支程式負責。只用 Python 內建模組。
@@ -28,7 +28,7 @@ from pathlib import Path
 
 import memes
 
-VERSION = "0.8.2"
+VERSION = "0.9.0"
 APP = "poe-cards"
 PORT = int(os.environ.get("POE_CARDS_PORT", "47831"))
 BASE = Path(__file__).resolve().parent
@@ -42,7 +42,7 @@ TOKEN = secrets.token_urlsafe(24)
 WIN = os.name == "nt"
 NOWIN = {"creationflags": 0x08000000} if WIN else {}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-         ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png", ".ico": "image/x-icon"}
+         ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png", ".ico": "image/x-icon", ".webp": "image/webp"}
 MAX_BODY = 64 * 1024 * 1024
 
 renders = {}          # id → {"proc", "tmp", "dst", "size"}
@@ -110,18 +110,19 @@ def open_path(p):
 
 
 def refresh_shortcut():
-    """v0.8.2 換了圖示：把桌面上指向這個資料夾的舊捷徑改用新圖。只做一次，捷徑不在就算了。"""
-    flag = BASE / ".venv" / "icon2.flag"
+    """v0.8.2 換了圖示、v0.9.0 改名：桌面上指向這個資料夾的舊捷徑跟著改。只做一次，捷徑不在就算了。"""
+    flag = BASE / ".venv" / "name3.flag"
     if sys.platform != "win32" or flag.exists() or not flag.parent.is_dir():
         return
     ps = ("$w=New-Object -ComObject WScript.Shell;"
           "Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk | ForEach-Object {"
           "$s=$w.CreateShortcut($_.FullName);"
-          "if ($s.WorkingDirectory.TrimEnd('\\') -eq $env:SC_DIR -and $s.Arguments -like '*poe_cards.py*') {$s.IconLocation=$env:SC_DIR+'\\cards.ico';$s.Save()}};"
+          "if ($s.WorkingDirectory.TrimEnd('\\') -eq $env:SC_DIR -and $s.Arguments -like '*poe_cards.py*') {$s.IconLocation=$env:SC_DIR+'\\cards.ico';$s.Save();"
+          "if ($_.BaseName -eq $env:SC_OLD -and -not (Test-Path -LiteralPath (Join-Path $_.DirectoryName ($env:SC_NEW+'.lnk')))) {Rename-Item -LiteralPath $_.FullName -NewName ($env:SC_NEW+'.lnk')}}};"
           "exit 0")
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
-                           env={**os.environ, "SC_DIR": str(BASE).rstrip("\\")}, capture_output=True, timeout=30, **NOWIN)
+                           env={**os.environ, "SC_DIR": str(BASE).rstrip("\\"), "SC_OLD": "流亡黯道字卡工坊", "SC_NEW": "流亡黯道綜藝工坊"}, capture_output=True, timeout=30, **NOWIN)
         if r.returncode == 0:
             flag.write_text("ok", encoding="ascii")
     except (OSError, subprocess.SubprocessError):
@@ -188,18 +189,20 @@ def render_start(q):
     fps, w, h = int(q["fps"]), int(q["w"]), int(q["h"])
     if fps not in (24, 25, 30, 50, 60) or not (0 < w <= 4096 and 0 < h <= 4096):
         raise ValueError("輸出規格不正確")
-    mp4 = q.get("kind") == "mp4"
-    ext = ".mp4" if mp4 else ".mov"
+    kind = q.get("kind") if q.get("kind") in ("mp4", "webm") else "mov"
+    mp4, ext = kind == "mp4", "." + kind
     dst = out_dir(q["project"]) / (safe_name(q["name"]) + ext)
     rid = secrets.token_hex(8)
     tmp = work_dir(dst) / f"轉檔中_{rid}{ext}"
     vf = "scale=out_color_matrix=bt709:out_range=tv"
     if mp4:  # H.264 沒有透明度，畫面在瀏覽器就先疊好背景
         codec = ["-vf", vf, "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", "-color_range", "tv", "-movflags", "+faststart"]
+    elif kind == "webm":  # 透明底，給 OBS 用
+        codec = ["-vf", vf, *memes.WEBM]
     else:
         codec = ["-vf", vf, "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "8", "-qscale:v", "9", "-vendor", "apl0"]
     audio = sounds.pop(q.get("audio", ""), None)
-    snd = ["-i", str(audio), "-map", "0:v", "-map", "1:a", *(["-c:a", "aac", "-b:a", "256k"] if mp4 else ["-c:a", "pcm_s16le"])] if audio else []
+    snd = ["-i", str(audio), "-map", "0:v", "-map", "1:a", *memes.AUDIO_CODEC[kind]] if audio else []
     proc = subprocess.Popen(
         [ff, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", *snd, *codec,
          "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", str(tmp)],
@@ -325,50 +328,121 @@ def api_sound_folder(q, body):
 
 # ── AI（選用）：只有按「用 AI 挑」才會連線，字幕文字送到使用者自己設定的服務 ──
 AI_KEYS = BASE / "個人AI金鑰.json"
+# 每家列幾個模型，前面的停用了就自動換下一個
+RETIRED = {"deepseek-chat", "deepseek-reasoner", "gemini-2.5-flash", "gpt-4.1-mini"}
 AI = {
-    "deepseek": ("deepseek-chat", "https://api.deepseek.com/chat/completions"),
-    "gemini": ("gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"),
-    "openai": ("gpt-4.1-mini", "https://api.openai.com/v1/chat/completions"),
-    "claude": ("claude-sonnet-5-5", "https://api.anthropic.com/v1/messages"),
+    "deepseek": (["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"], "https://api.deepseek.com/chat/completions"),
+    "gemini": (["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.5-flash-lite"], "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"),
+    "openai": (["gpt-6-luna", "gpt-5.4-mini"], "https://api.openai.com/v1/chat/completions"),
+    "claude": (["claude-sonnet-5-6", "claude-sonnet-5-5"], "https://api.anthropic.com/v1/messages"),
 }
+
+
+# 使用者自己裝、自己登入的官方 Claude Code。這裡只執行它，不讀也不存任何帳號資料
+def find_claude():
+    if os.environ.get("POE_CARDS_CLAUDE"):
+        return os.environ["POE_CARDS_CLAUDE"]
+    home, roam, local = Path.home(), Path(os.environ.get("APPDATA") or "."), Path(os.environ.get("LOCALAPPDATA") or ".")
+    for p in (home / ".local/bin/claude.exe", local / "Microsoft/WinGet/Links/claude.exe", roam / "npm/claude.cmd"):
+        if sys.platform == "win32" and p.is_file():
+            return str(p)
+    return shutil.which("claude")
+
+
+def ask_claude_code(prompt, model):
+    exe = find_claude()
+    if not exe:
+        raise ValueError("這台電腦還沒裝 Claude Code。按下面的「安裝並登入 Claude」。")
+    cmd = [exe, "-p", "--output-format", "json", "--model", model or "sonnet", "--permission-mode", "dontAsk",
+           "--disallowedTools", "Bash,Read,Edit,Write,Glob,Grep,WebFetch,WebSearch,Task,Agent,NotebookEdit", "--strict-mcp-config"]
+    with tempfile.TemporaryDirectory(prefix="poe_cards_") as d:  # 空資料夾，看不到任何檔案
+        try:
+            r = subprocess.run(cmd, input=prompt.encode("utf-8"), capture_output=True, timeout=900, cwd=d, **NOWIN)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError("Claude 太久沒有回應，再試一次。") from None
+        except OSError as e:
+            raise RuntimeError(f"Claude Code 打不開：{e}") from None
+    out, err = r.stdout.decode("utf-8", "replace").strip(), r.stderr.decode("utf-8", "replace").strip()
+    try:
+        d = json.loads(out[out.index("{"):])
+    except ValueError:
+        d = {"is_error": True, "result": out or err}
+    said = str(d.get("result") or err)
+    if d.get("is_error") or r.returncode:
+        low = said.lower()
+        if any(w in low for w in ("login", "log in", "logged in", "authenticat", "api key", "oauth")):
+            raise RuntimeError("Claude 還沒登入，或登入過期了。按「安裝並登入 Claude」，照畫面登入一次。")
+        if "limit" in low:
+            raise RuntimeError("你的 Claude 額度用完了，等額度重置再試。" + said[:120])
+        raise RuntimeError("Claude 沒有完成：" + (said[:200] or "沒有說明原因"))
+    if not said.strip():
+        raise RuntimeError("Claude 的回覆是空的，再試一次。")
+    return {"text": said}
+
+
+def api_claude_setup(q, body):  # 開一個命令視窗，讓使用者自己安裝、自己登入
+    if sys.platform != "win32":
+        raise ValueError("請在終端機輸入 claude 完成安裝和登入。")
+    exe = find_claude()
+    bat = Path(tempfile.gettempdir()) / "poe_cards_claude.bat"
+    run = f'"{exe}"' if exe else '"%USERPROFILE%\\.local\\bin\\claude.exe"'
+    install = [] if exe else ["echo [1/2] 安裝 Claude Code（Anthropic 官方程式）...",
+                              'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"']
+    lines = ["@echo off", "chcp 65001 >nul", "title 安裝並登入 Claude", *install,
+             "echo.", "echo 接下來會開啟登入畫面，選「Claude account with subscription」，在瀏覽器登入你的 Claude 帳號。",
+             "echo 看到可以打字的畫面就完成了，直接關掉這個視窗，回到綜藝工坊。", "echo.", "cd /d %TEMP%", f"call {run}", "pause"]
+    bat.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8", newline="")
+    os.startfile(bat)
+    return {}
 
 
 def api_ai_get(q, body):  # 只回報有沒有設定，不把金鑰送回畫面
     c = read_json(AI_KEYS, {})
-    has = [p for p in AI if (c.get("keys") or {}).get(p)]
+    has = (["claudecode"] if find_claude() else []) + [p for p in AI if (c.get("keys") or {}).get(p)]
     who = c.get("provider")
-    return {"provider": who if who in AI else (has or ["deepseek"])[0], "has": has}
+    return {"provider": who if who in has else (has or ["claudecode"])[0], "has": has, "models": {p: v for p, v in (c.get("models") or {}).items() if v}}
 
 
 def api_ai_set(q, body):
     new, cur = json.loads(body), read_json(AI_KEYS, {})
     keys = {**(cur.get("keys") or {}), **{p: str(k).strip() for p, k in (new.get("keys") or {}).items() if p in AI and str(k).strip()}}
-    write_json(AI_KEYS, {"provider": new["provider"] if new.get("provider") in AI else cur.get("provider", ""), "keys": keys, "models": cur.get("models", {})})
+    write_json(AI_KEYS, {"provider": new["provider"] if new.get("provider") in (*AI, "claudecode") else cur.get("provider", ""), "keys": keys,
+                         "models": {**(cur.get("models") or {}), **{p: str(m).strip() for p, m in (new.get("models") or {}).items() if p in (*AI, "claudecode")}}})
     return {}
 
 
 def api_ai(q, body):
     who, prompt, c = q["provider"], body.decode("utf-8"), read_json(AI_KEYS, {})
+    if who == "claudecode":
+        return ask_claude_code(prompt, (c.get("models") or {}).get(who))
     key = (c.get("keys") or {}).get(who)
     if who not in AI or not key:
         raise ValueError("還沒設定這個服務的金鑰")
-    model, url = (c.get("models") or {}).get(who) or AI[who][0], os.environ.get("POE_CARDS_AI_URL") or AI[who][1]
-    msgs = [{"role": "user", "content": prompt}]
-    if who == "claude":
-        head, data = {"x-api-key": key, "anthropic-version": "2023-06-01"}, {"model": model, "max_tokens": 8000, "messages": msgs}
-    elif who == "gemini":
-        head, data = {"x-goog-api-key": key}, {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
-    else:
-        head, data = {"Authorization": "Bearer " + key}, {"model": model, "messages": msgs}
-    req = urllib.request.Request(url.format(model=model), json.dumps(data).encode(), {"Content-Type": "application/json", **head})
-    try:
-        with urllib.request.urlopen(req, timeout=180) as r:
-            d = json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        why = {401: "金鑰不對或已失效", 403: "金鑰沒有權限", 402: "帳戶餘額不足", 429: "用量超過上限，等一下再試"}.get(e.code, "服務回報錯誤")
-        raise RuntimeError(f"AI 沒有回應：{why}（{e.code}）") from None
-    except (urllib.error.URLError, TimeoutError):
-        raise RuntimeError("連不上 AI 服務，檢查網路後再試。") from None
+    mine, url = (c.get("models") or {}).get(who), os.environ.get("POE_CARDS_AI_URL") or AI[who][1]
+    msgs, d = [{"role": "user", "content": prompt}], None
+    models = ([mine] if mine and mine not in RETIRED else []) + [m for m in AI[who][0] if m != mine]
+    for i, model in enumerate(models):
+        if who == "claude":
+            head, data = {"x-api-key": key, "anthropic-version": "2023-06-01"}, {"model": model, "max_tokens": 16000, "messages": msgs}
+        elif who == "gemini":
+            head, data = {"x-goog-api-key": key}, {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
+        else:
+            head, data = {"Authorization": "Bearer " + key}, {"model": model, "messages": msgs}
+        req = urllib.request.Request(url.format(model=model), json.dumps(data).encode(), {"Content-Type": "application/json", **head})
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                d = json.loads(r.read())
+            break
+        except urllib.error.HTTPError as e:
+            said = e.read(4000).decode("utf-8", "replace")
+            if e.code == 404 or (e.code == 400 and "model" in said.lower()):
+                if i + 1 < len(models):
+                    continue  # 這個模型停用了，換下一個
+                raise RuntimeError("AI 沒有回應：這家的模型名稱都對不上，可能又改版了。在金鑰設定填新的模型名稱就能用。") from None
+            why = {400: "金鑰格式不對，或這份字幕太長", 401: "金鑰不對或已失效", 403: "金鑰沒有權限", 402: "帳戶餘額不足", 429: "用量超過上限，等一下再試", 503: "服務太忙，等一下再試", 529: "服務太忙，等一下再試"}.get(e.code, "服務回報錯誤")
+            raise RuntimeError(f"AI 沒有回應：{why}（{e.code}）") from None
+        except (urllib.error.URLError, TimeoutError, OSError):
+            raise RuntimeError("連不上 AI 服務，檢查網路後再試。") from None
     try:
         if who == "claude":
             return {"text": "".join(b.get("text", "") for b in d["content"])}
@@ -437,8 +511,8 @@ def api_meme_render(q, body):
     d = meme_info(m["id"], m.get("sim", .15))
     if int(m["fps"]) not in (24, 25, 30, 50, 60) or not .2 <= float(m["len"]) <= 60:
         raise ValueError("長度或格率不正確")
-    mp4 = m["kind"] == "mp4"
-    dst = out_dir(m["project"]) / (safe_name(m["name"]) + (".mp4" if mp4 else ".mov"))
+    kind = m["kind"] if m["kind"] in ("mp4", "webm") else "mov"
+    dst = out_dir(m["project"]) / (safe_name(m["name"]) + "." + kind)
     rid, w = secrets.token_hex(8), work_dir(dst)
     tmp, extra = w / f"轉檔中_{rid}{dst.suffix}", []
     try:
@@ -448,7 +522,7 @@ def api_meme_render(q, body):
                 f = w / f"{rid}_{n}.png"
                 f.write_bytes(base64.b64decode(m[n].split(",")[1]))
             extra.append(f)
-        r = memes.run(memes.command(ff, m, memes.index[m["id"]], d, extra[0], extra[1], tmp, mp4), NOWIN)
+        r = memes.run(memes.command(ff, m, memes.index[m["id"]], d, extra[0], extra[1], tmp, kind), NOWIN)
         if r.returncode:
             tmp.unlink(missing_ok=True)
             raise RuntimeError("迷因轉檔失敗：" + r.stderr.decode("utf-8", "replace").strip()[-300:])
@@ -555,7 +629,7 @@ def api_restart(q, body):
 API = {
     "state": api_state, "settings": api_settings, "project-load": api_project_load, "project-save": api_project_save,
     "png": api_png, "sound": api_sound, "sound-list": lambda q, b: {"names": my_sounds()}, "sound-save": api_sound_save, "sound-del": api_sound_del, "sound-folder": api_sound_folder,
-    "sound-load": lambda q, b: {"data": base64.b64encode(my_sound(q["name"]).read_bytes()).decode()}, "fav-load": lambda q, b: read_json(FAVORITES, {}), "fav-save": api_fav_save, "frame": api_frame, "timeline": api_timeline, "meme-list": api_meme_list, "meme-info": lambda q, b: meme_info(q["id"], q.get("sim", .15)), "meme-image": api_meme_image, "meme-sound": api_meme_sound, "meme-render": api_meme_render, "ai-get": api_ai_get, "ai-set": api_ai_set, "ai": api_ai, "exists": lambda q, b: {"found": [bool(p) and Path(p).is_file() for p in json.loads(b)]}, "restart": api_restart,
+    "sound-load": lambda q, b: {"data": base64.b64encode(my_sound(q["name"]).read_bytes()).decode()}, "fav-load": lambda q, b: read_json(FAVORITES, {}), "fav-save": api_fav_save, "frame": api_frame, "timeline": api_timeline, "meme-list": api_meme_list, "meme-info": lambda q, b: meme_info(q["id"], q.get("sim", .15)), "meme-image": api_meme_image, "meme-sound": api_meme_sound, "meme-render": api_meme_render, "claude-setup": api_claude_setup, "ai-get": api_ai_get, "ai-set": api_ai_set, "ai": api_ai, "exists": lambda q, b: {"found": [bool(p) and Path(p).is_file() for p in json.loads(b)]}, "restart": api_restart,
     "render-start": lambda q, b: {"id": render_start(q)},
     "render-end": lambda q, b: render_end(q["id"]),
     "render-cancel": lambda q, b: render_end(q["id"], cancel=True),

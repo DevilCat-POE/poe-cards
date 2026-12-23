@@ -1,5 +1,6 @@
-// 綜藝貼圖：自己畫的符號＋微軟 Fluent Emoji（MIT 授權，授權全文在 emo/LICENSE.txt）
-const EMOJI = {"生氣": "angry_face", "傻眼爆頭": "exploding_head", "笑到哭": "face_with_tears_of_joy", "笑翻": "rolling_on_the_floor_laughing", "大哭": "loudly_crying_face", "拜託": "pleading_face", "耍帥": "smiling_face_with_sunglasses", "思考": "thinking_face", "懷疑": "face_with_raised_eyebrow", "無言": "expressionless_face", "翻白眼": "face_with_rolling_eyes", "尷尬": "flushed_face", "嚇到": "face_screaming_in_fear", "罵髒話": "face_with_symbols_on_mouth", "想吐": "nauseated_face", "冷掉": "cold_face", "太熱": "hot_face", "得意": "smirking_face", "見錢眼開": "money_mouth_face", "眼睛發亮": "star_struck", "慶祝": "partying_face", "笑死": "skull", "小丑": "clown_face", "大便": "pile_of_poo", "幽靈": "ghost", "融化": "melting_face", "敬禮": "saluting_face", "閉嘴": "zipper_mouth_face", "睡著": "sleeping_face", "火": "fire", "爆炸": "collision", "一百分": "hundred_points", "錢袋": "money_bag", "錢飛走": "money_with_wings", "寶石": "gem_stone", "冠軍": "trophy", "皇冠": "crown", "警告": "warning", "心碎": "broken_heart", "愛心": "red_heart", "偷看": "eyes", "想到了": "light_bulb", "起飛": "rocket", "炸彈": "bomb", "對決": "crossed_swords", "防禦": "shield", "等待": "hourglass_not_done", "上漲": "chart_increasing", "下跌": "chart_decreasing", "看戲": "popcorn", "讚": "thumbs_up", "爛": "thumbs_down", "鼓掌": "clapping_hands", "感謝": "folded_hands", "指這裡": "backhand_index_pointing_right", "扶額": "person_facepalming", "聳肩": "person_shrugging"};
+// 綜藝貼圖：自己畫的符號＋貓貓表情（惡魔貓家的貓，照片去背後加工）
+// 名稱: [檔名, 預設動態, 預設台詞, 寬, 高]
+const CATS = {"打哈欠": ["cat01", "float", "哈～欠", 490, 560], "到底在幹嘛": ["cat02", "shake", "到底在幹嘛", 530, 560], "真爛": ["cat03", "", "真爛", 551, 560], "認真看": ["cat04", "pulse", "認真看", 560, 560], "這是什麼": ["cat05", "swing", "這是什麼？", 553, 560], "好爽": ["cat06", "float", "好爽", 560, 517], "嫌棄": ["cat07", "", "……", 560, 544], "你認真": ["cat08", "", "你認真？", 560, 537], "懂的都懂": ["cat09", "swing", "懂的都懂", 556, 560], "三花盯": ["cat10", "pulse", "我在看你", 560, 560], "三花傻眼": ["cat11", "shake", "蛤？", 560, 498], "三花問號": ["cat12", "float", "？？？", 484, 560], "就這": ["cat13", "", "就這？", 560, 560], "爆炸": ["cat14", "pulse", "炸了", 560, 558], "睡著": ["cat15", "float", "睡著了", 560, 517], "安詳": ["cat16", "", "心如止水", 560, 560], "耍帥": ["cat17", "", "輕鬆", 560, 498], "生氣": ["cat18", "shake", "氣死", 560, 554], "大哭": ["cat19", "shake", "我不行了", 560, 524], "發財": ["cat20", "bounce", "賺爛", 536, 560], "錢飛走": ["cat21", "float", "錢包空了", 560, 544], "驚呆": ["cat22", "shake", "真的假的", 560, 558], "眼睛發光": ["cat23", "pulse", "神裝！", 494, 560], "一起圍觀": ["cat24", "bounce", "圍觀", 560, 554]};
 const MOTION = { '': '不動', shake: '抖動', bounce: '彈跳', pulse: '一縮一放', swing: '搖擺', float: '飄浮', spin: '旋轉', flick: '閃動' };
 const MO = { shake: t => [Math.sin(t * 31) * .018, Math.cos(t * 27) * .012, Math.sin(t * 38) * .055, 1], bounce: t => [0, -Math.abs(Math.sin(t * 5.2)) * .13, 0, 1], pulse: t => [0, 0, 0, 1 + Math.sin(t * 7.5) * .07], swing: t => [0, 0, Math.sin(t * 4.2) * .16, 1], float: t => [0, Math.sin(t * 2.6) * .045, Math.sin(t * 1.7) * .03, 1], spin: t => [0, 0, t * 1.8, 1], flick: t => [0, 0, Math.floor(t * 12) % 2 * Math.PI, 1] };
 
@@ -35,11 +36,11 @@ async function stickerArt(name) { // → { src, w, h, mo, full }；符號畫好�
     const [mo, draw, full, bare] = SYMS[name], w = full ? 1920 : 512, h = full ? 1080 : 512, a = newCanvas(w, h), c = a.getContext('2d'); await document.fonts.load(F.round(100), '?'); draw(c);
     let v = a; if (!full && !bare) { v = newCanvas(568, 568); const x = v.getContext('2d'), m = newCanvas(512, 512), q = m.getContext('2d'); q.drawImage(a, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, 512, 512); const e = newCanvas(568, 568), y = e.getContext('2d'); for (let i = 0; i < 24; i++) y.drawImage(m, 28 + Math.cos(i / 24 * 6.2832) * 15, 28 + Math.sin(i / 24 * 6.2832) * 15); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 14; x.shadowOffsetY = 6; x.drawImage(e, 0, 0); x.shadowColor = 'transparent'; x.drawImage(a, 28, 28); }
     out = { src: v.toDataURL('image/png'), w: v.width, h: v.height, mo, full: !!full };
-  } else if (EMOJI[name]) { const b = await (await fetch('emo/' + EMOJI[name] + '.png')).blob(), src = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); out = { src, w: 256, h: 256, mo: 'bounce', full: false }; }
+  } else if (CATS[name]) { const [f, mo, , w, h] = CATS[name], b = await (await fetch(`cats/${f}.webp`)).blob(), src = await new Promise(r => { const q = new FileReader(); q.onload = () => r(q.result); q.readAsDataURL(b); }); out = { src, w, h, mo, full: false }; }
   else return null;
   symCache.set(name, out); return out;
 }
-const findSticker = s => { s = s.trim(); const all = [...Object.keys(SYMS), ...Object.keys(EMOJI)]; return all.find(n => n === s) || all.find(n => n.includes(s) || s.includes(n)); };
+const findSticker = s => { s = s.trim(); const all = [...Object.keys(CATS), ...Object.keys(SYMS)]; return all.find(n => n === s) || all.find(n => n.includes(s) || s.includes(n)); };
 
 // 貼圖和迷因底下的字：白字黑邊，跟著圖走，超出畫面就放到上面
 function caption(c, card) {
@@ -67,8 +68,8 @@ function memePose(m, len, t, x, y, w, h) { // 進退場的位置和大小，跟�
 
 // 講到什麼配什麼：[字幕裡的話, 貼圖, 迷因檔名裡的字]。規則版用；AI 版自己挑
 const MOODS = [
-  [/為什麼呢|怎麼回事|什麼情況|搞不懂|聽不懂|發生什麼/, '滿頭問號', /question|are you sure|\?\?/i], [/一定要.{0,6}嗎|真的要.{0,6}嗎|覺得有強嗎|確定嗎/, '懷疑', /are you sure|vince/i], [/秒殺|炸了|爆炸|灰飛煙滅/, '爆炸', /damage|explosion|tnt/i],
-  [/超級強|太強|很屌|超強|無敵|不得了/, '傻眼爆頭', /wow|yeah boy|damage/i], [/漂亮|舒服|完美|很爽|太爽/, '耍帥', /nice|pretty good|glasses|noice/i], [/死了|死掉|暴斃|被秒/, '笑死', /you died|be right back|to be continued/i], [/很虧|浪費錢|好貴|太貴|漲價|賠錢/, '錢飛走', /crying|not my wallet/i],
-  [/賺了|賺到|發財|便宜/, '見錢眼開', /yeah boy|wow/i], [/無腦|白痴|耍白痴|傻逼|傻眼|很扯|誇張/, '扶額', /stop|vince|bald guy/i], [/不要再|不用管|沒必要|不需要/, '打叉', /stop|cross/i], [/抱歉|不好意思/, '感謝', /crying/i], [/又來|又要|再來一次/, '翻白眼', /here we go/i],
-  [/BUG|bug/, '驚嘆號', /error|triggered|glitch/i], [/等一下|等等|載入/, '等待', /loading/i], [/結束|掰掰|到這邊/, '敬禮', /to be continued|shutdown/i], [/給你看|注意看|看到嗎/, '偷看', /zoom/i],
+  [/為什麼呢|怎麼回事|什麼情況|搞不懂|聽不懂|發生什麼/, '三花問號', /question|are you sure|\?\?/i], [/一定要.{0,6}嗎|真的要.{0,6}嗎|覺得有強嗎|確定嗎/, '你認真', /are you sure|vince/i], [/秒殺|炸了|爆炸|灰飛煙滅/, '爆炸', /damage|explosion|tnt/i],
+  [/超級強|太強|很屌|超強|無敵|不得了/, '驚呆', /wow|yeah boy|damage/i], [/漂亮|舒服|完美|很爽|太爽/, '耍帥', /nice|pretty good|glasses|noice/i], [/死了|死掉|暴斃|被秒/, '安詳', /you died|be right back|to be continued/i], [/很虧|浪費錢|好貴|太貴|漲價|賠錢/, '錢飛走', /crying|not my wallet/i],
+  [/賺了|賺到|發財|便宜/, '發財', /yeah boy|wow/i], [/無腦|白痴|耍白痴|傻逼|傻眼|很扯|誇張/, '三花傻眼', /stop|vince|bald guy/i], [/不要再|不用管|沒必要|不需要/, '打叉', /stop|cross/i], [/抱歉|不好意思/, '大哭', /crying/i], [/又來|又要|再來一次/, '嫌棄', /here we go/i],
+  [/BUG|bug/, '到底在幹嘛', /error|triggered|glitch/i], [/等一下|等等|載入/, '打哈欠', /loading/i], [/結束|掰掰|到這邊/, '懂的都懂', /to be continued|shutdown/i], [/給你看|注意看|看到嗎/, '認真看', /zoom/i],
 ];

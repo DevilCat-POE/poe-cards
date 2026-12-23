@@ -14,6 +14,7 @@ const AUTO = {
 };
 // 有自己個性的風格：[進場, 每個重點, 退場]，空的就照轉場配
 const LOOK_AUTO = {
+  quiet: [[], 'pop-small-in'],
   stick: [[['pop-medium-in', .3]], 'pop-small-in', [['pop-medium-out', .3]]],
   doc: [, 'click-hover-soft'], stone: [[['impact-heavy-soft', .4]], 'foley-wood-touch'], occult: [, 'foley-wood-touch'], item: [, 'mechanical-latch-light'], ink: [, 'foley-paper-touch'], grace: [[['boom-hit-soft', .3], ['shimmer-medium-soft', .6]], 'tone-ding-low'], souls: [[['boom-drop-soft', .3]], 'tone-ding-low'],
   joker: [[['foley-card-slide', .1], ['foley-card-touch', .7]], 'foley-card-touch', [['foley-card-slide', .2]]], under: [[['digital-blip-clear', .1]], 'digital-blip-subtle', [['digital-blip-subtle', .3]]], cabin: [[['foley-paper-slide', .1], ['foley-wood-touch', .7]], 'foley-paper-touch', [['foley-paper-slide', .2]]], phantom: [, 'click-snap-soft'], punk: [, 'foley-paper-touch'], cyber: [, 'digital-blip-subtle'],
@@ -23,7 +24,7 @@ const LOOK_AUTO = {
 };
 function autoSound(A, side) { // 自動配音會用到的音：進退場回傳 [[代號, 幾成]…]，重點回傳代號
   const l = LOOK_AUTO[A.look] || [], fit = v => v.map(([n, f]) => [n === '~' ? WIND(A.speed) : n, f]);
-  if (side === 'item') return l[1] || 'pop-small-in';
+  if (side === 'item' && A.beats?.length) return A.beats[0][1]; if (side === 'item') return l[1] || 'pop-small-in';
   if (side === 'in') return fit(A.autoIn && l[0] || AUTO[A.in]?.[0] || wind); return fit(A.autoOut && l[2] || AUTO[A.out]?.[1] || (A.out === 'none' ? [] : windOut));
 }
 const lufsish = b => { // 自己的音檔先量最大聲的 0.15 秒，拉到跟內建音效差不多大
@@ -41,7 +42,7 @@ async function renderSfx(A, { pick, load, volume = 1 }) {
     const v = pick(side); if (v === 'none') continue;
     if (v) add(v, t0 + (v.startsWith('my:') || SOUNDS[v.slice(4)][4] ? 0 : s * (side === 'in' ? .25 : .5)), 0); else for (const [n, f] of autoSound(A, side)) add('lib:' + n, t0 + s * f, s * (1 - f) + .25);
   }
-  const vi = pick('item'); if (vi !== 'none') A.items.forEach((_, i) => { const t = A.itemAt(i) + .06; if (t < end) add((vi || 'lib:' + autoSound(A, 'item')).replace('#', i % 5 + 1), t, 0); });
+  const vi = pick('item'); if (vi !== 'none' && A.beats) A.beats.forEach(([t, n, l]) => { if (A.t0 + t < end + s * .5) add(vi || 'lib:' + n, A.t0 + t, l); }); else if (vi !== 'none') A.items.forEach((_, i) => { const t = A.itemAt(i) + .06; if (t < end) add((vi || 'lib:' + autoSound(A, 'item')).replace('#', i % 5 + 1), t, 0); });
   const len = Math.ceil(A.dur * SR), x = new OfflineAudioContext(2, len, SR);
   for (const q of plan) {
     const b = await load(q.id), my = q.id.startsWith('my:'), d = my ? null : SOUNDS[q.id.slice(4)], at = my ? 0 : d[2], skip = my ? mine(b).lead : 0;

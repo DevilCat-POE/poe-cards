@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title 流亡黯道 字卡工坊 — 手動更新
+title 流亡黯道 綜藝工坊 — 手動更新
 cd /d "%~dp0"
 rem 介面打不開時用：直接從 GitHub 下載最新版（個人專案與設定不會被覆蓋）
 if exist ".venv\Scripts\python.exe" (

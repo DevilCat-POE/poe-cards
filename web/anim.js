@@ -12,31 +12,33 @@ async function makeAnim(card, opt) { // opt: drawCard 的選項 + dur, moveIn, m
   const hots = [], layer = async part => { const v = newCanvas(VW, VH), l = []; await drawCard(v, card, { ...opt, part, images: [], hots: l }); hots.push(l); return v; };
   const split = card.style === 'panel' || card.style === 'wide', look = card.look || opt.look;
   const solid = ['stone', 'cat', 'phantom', 'vhs', 'sumi'].includes(look);
-  const auto = { panel: solid ? 'side' : 'nudge', wide: 'fade', pop: 'punch', bar: 'wipe', image: 'fade', stick: 'punch', meme: 'punch' }[card.style], free = ['image', 'stick', 'meme'].includes(card.style);
+  const auto = { panel: solid ? 'side' : 'nudge', wide: 'fade', pop: 'punch', bar: 'wipe', image: 'fade', stick: 'punch', meme: 'punch', ...MOTION_MOVE }[card.style], free = ['image', 'stick', 'meme'].includes(card.style);
   const A = { left: opt.side === 'left', speed: opt.speed || .4, blur: opt.blur, flicker: opt.flicker, focus: { panel: [opt.side === 'left' ? 310 : 1610, 540], bar: [420, 900] }[card.style] || [960, 540], base: await layer(split ? 'bg' : null), items: [], images: opt.images || [],
-    in: !opt.moveIn || opt.moveIn === 'auto' ? auto : opt.moveIn, out: !opt.moveOut || opt.moveOut === 'auto' ? auto : opt.moveOut };
+    in: !opt.moveIn || opt.moveIn === 'auto' ? auto : opt.moveIn, out: !opt.moveOut || opt.moveOut === 'auto' ? MOTION_OUT[card.style] || auto : opt.moveOut };
+  const M = isMotion(card.style) ? planOf(card, opt) : null; if (M) { const [mx, my, mw, mh] = M.rect; A.focus = A.pivot = [mx + mw / 2, my + mh / 2]; }
   if (split) for (let i = 0; i < card.items.length; i++) A.items.push(await layer(i));
-  A.look = look; A.autoIn = !opt.moveIn || opt.moveIn === 'auto'; A.autoOut = !opt.moveOut || opt.moveOut === 'auto'; const sig = !free && SIGNATURE[look]; if (free) A.look = 'stick'; if (sig) { if (A.autoIn) A.in = sig[0]; if (A.autoOut) A.out = sig[1]; }
+  A.look = look; A.autoIn = !opt.moveIn || opt.moveIn === 'auto'; A.autoOut = !opt.moveOut || opt.moveOut === 'auto'; const sig = !free && !M?.quiet && card.style !== 'steps' && SIGNATURE[look]; if (free) A.look = 'stick'; if (M?.quiet) A.look = 'quiet'; if (sig) { if (A.autoIn) A.in = sig[0]; if (A.autoOut) A.out = sig[1]; }
   A.accent = ACCENT[look] || '#ffffff'; if (FX[A.in] || FX[A.out]) A.box = boxOf([A.base, ...A.items, ...A.images.map(m => { const v = newCanvas(VW, VH); v.getContext('2d').drawImage(m.img, m.x, m.y, m.w, m.w * m.img.height / m.img.width); return v; })]);
   if (VEILS.includes(look) && card.style !== 'wide' && !free && A.box) A.core = boxOf([A.base, ...A.items], 236);
   A.itemAt = i => (A.in === 'none' ? 0 : A.speed * .7) + i * STEP;
   if (FX[A.in] || FX[A.out]) A.speed *= 1.6; // 特效要多一點時間才看得清楚
-  A.dur = Math.max(opt.dur, A.speed * 2 + A.items.length * STEP + 1); // 重點多時至少留時間讀完
-  if (opt.sweep && !split && !free) A.tmp = newCanvas(VW, VH);
+  if (M) { A.t0 = A.in === 'none' ? 0 : A.speed * .6; A.live = (c, t) => M.paint(c, t - A.t0); A.beats = M.beats; A.liveEnd = A.t0 + M.end; }
+  A.dur = Math.max(opt.dur, A.speed * 2 + A.items.length * STEP + 1, M ? A.liveEnd + .7 + A.speed : 0); // 重點多時至少留時間讀完
+  if (opt.sweep && !split && !free && !M) A.tmp = newCanvas(VW, VH);
   A.hold = opt.hold; A.pops = [];
-  if (opt.pulse) hots.forEach((l, i) => { // 重點字：字卡定位、或那一點出現之後，依序跳一下
+  if (opt.pulse && !M) hots.forEach((l, i) => { // 重點字：字卡定位、或那一點出現之後，依序跳一下
     const seen = new Set(), t0 = Math.max(A.speed + .06, i ? A.itemAt(i - 1) + .32 : 0);
     for (const h of l) { const k = [h.t, h.x, h.y, h.m.e, h.m.f].map(v => typeof v === 'number' ? Math.round(v / 8) : v).join(); if (!seen.has(k)) A.pops.push({ ...h, at: t0 + seen.size * .09 }); seen.add(k); }
   });
   // 這段時間每一格都一樣，輸出時不用重畫
-  A.still = [Math.max(A.speed, A.items.length ? A.itemAt(A.items.length - 1) + .4 : 0, A.images.some(m => m.at) ? A.itemAt(Math.max(0, A.items.length - 1)) + .4 : 0, A.tmp ? A.speed + 1.1 : 0, ...A.pops.map(h => h.at + POP)) + .02, A.dur - A.speed - .001];
+  A.still = [Math.max(A.speed, A.liveEnd || 0, A.items.length ? A.itemAt(A.items.length - 1) + .4 : 0, A.images.some(m => m.at) ? A.itemAt(Math.max(0, A.items.length - 1)) + .4 : 0, A.tmp ? A.speed + 1.1 : 0, ...A.pops.map(h => h.at + POP)) + .02, A.dur - A.speed - .001];
   if (opt.flicker || ZOOM[opt.hold] || A.images.some(m => MO[m.mo])) A.still = [0, -1];
   return A;
 }
 
 // 把畫布擺到轉場中的位置；q 從 0（還沒出現）到 1（定位）
 function place(c, move, q, A) {
-  const z = 1 - q, zoom = v => { c.translate(VW / 2, VH / 2); c.scale(v, v); c.translate(-VW / 2, -VH / 2); };
+  const z = 1 - q, [px, py] = A.pivot || [VW / 2, VH / 2], zoom = v => { c.translate(px, py); c.scale(v, v); c.translate(-px, -py); };
   if (move === 'fade') c.globalAlpha *= q;
   else if (move === 'nudge') { c.globalAlpha *= q; c.translate((A.left ? -36 : 36) * z, 0); }
   else if (move === 'side') c.translate((A.left ? -780 : 780) * z, 0);
@@ -103,7 +105,7 @@ function drawPlain(c, A, t, still) {
   if (t < 0 || t > A.dur) return;
   const leaving = t > A.dur - A.speed, raw = leaving ? (A.dur - t) / A.speed : t / A.speed, move = still ? 'none' : leaving ? A.out : A.in, q = move === 'none' ? 1 : ease(raw), t0 = A.itemAt(0);
   c.save(); place(c, move, q, A);
-  const ga = c.globalAlpha; c.drawImage(A.base, 0, 0);
+  const ga = c.globalAlpha; if (A.live) A.live(c, t); else c.drawImage(A.base, 0, 0);
   A.items.forEach((v, i) => { const p = ease((t - t0 - i * STEP) / .4); if (p > 0) { c.globalAlpha = ga * p; c.drawImage(v, 0, (1 - p) * 22); } });
   c.globalAlpha = ga;
   if (A.tmp) {
