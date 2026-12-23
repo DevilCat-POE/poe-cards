@@ -19,13 +19,14 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 APP = "poe-cards"
 PORT = int(os.environ.get("POE_CARDS_PORT", "47831"))
 BASE = Path(__file__).resolve().parent
@@ -116,6 +117,19 @@ def open_window(url):
     webbrowser.open(url)
 
 
+def work_dir(dst):  # 還沒做完的檔案放這裡，不跟成品混在一起
+    d = dst.parent / "_暫存"
+    d.mkdir(exist_ok=True)
+    return d
+
+
+def clear_work(dst):
+    try:
+        (dst.parent / "_暫存").rmdir()  # 空的才刪得掉
+    except OSError:
+        pass
+
+
 def place_file(tmp, dst):
     """把做好的暫存檔換成正式檔名。舊檔正被達文西或播放器開著時 Windows 不給覆蓋：先等一下，再不行就換個檔名。"""
     for _ in range(8):
@@ -140,6 +154,7 @@ def place_file(tmp, dst):
 
 def saved(tmp, dst):
     p = place_file(tmp, dst)
+    clear_work(dst)
     return {"path": str(p), "renamed": p.name if p != dst else ""}
 
 
@@ -155,7 +170,7 @@ def render_start(q):
     ext = ".mp4" if mp4 else ".mov"
     dst = out_dir(q["project"]) / (safe_name(q["name"]) + ext)
     rid = secrets.token_hex(8)
-    tmp = dst.with_name(f"_轉檔中_{rid}{ext}")
+    tmp = work_dir(dst) / f"轉檔中_{rid}{ext}"
     vf = "scale=out_color_matrix=bt709:out_range=tv"
     if mp4:  # H.264 沒有透明度，畫面在瀏覽器就先疊好背景
         codec = ["-vf", vf, "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", "-color_range", "tv", "-movflags", "+faststart"]
@@ -185,6 +200,7 @@ def render_end(rid, cancel=False):
         r["audio"].unlink(missing_ok=True)
     if code != 0 or cancel:
         r["tmp"].unlink(missing_ok=True)
+        clear_work(r["dst"])
         if cancel:
             return {"path": "", "renamed": ""}
         raise RuntimeError("轉檔失敗：" + (err.strip()[-300:] or "ffmpeg 沒有說明原因"))
@@ -232,7 +248,7 @@ def api_png(q, body):
     if not body.startswith(b"\x89PNG"):
         raise ValueError("不是 PNG")
     dst = out_dir(q["project"]) / (safe_name(q["name"]) + ".png")
-    tmp = dst.with_name(f"_存檔中_{secrets.token_hex(4)}.png")
+    tmp = work_dir(dst) / f"存檔中_{secrets.token_hex(4)}.png"
     tmp.write_bytes(body)
     return saved(tmp, dst)
 
@@ -285,6 +301,62 @@ def api_sound_folder(q, body):
     return {}
 
 
+# ── AI（選用）：只有按「用 AI 挑」才會連線，字幕文字送到使用者自己設定的服務 ──
+AI_KEYS = BASE / "個人AI金鑰.json"
+AI = {
+    "deepseek": ("deepseek-chat", "https://api.deepseek.com/chat/completions"),
+    "gemini": ("gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"),
+    "openai": ("gpt-4.1-mini", "https://api.openai.com/v1/chat/completions"),
+    "claude": ("claude-sonnet-5-5", "https://api.anthropic.com/v1/messages"),
+}
+
+
+def api_ai_get(q, body):  # 只回報有沒有設定，不把金鑰送回畫面
+    c = read_json(AI_KEYS, {})
+    has = [p for p in AI if (c.get("keys") or {}).get(p)]
+    who = c.get("provider")
+    return {"provider": who if who in AI else (has or ["deepseek"])[0], "has": has}
+
+
+def api_ai_set(q, body):
+    new, cur = json.loads(body), read_json(AI_KEYS, {})
+    keys = {**(cur.get("keys") or {}), **{p: str(k).strip() for p, k in (new.get("keys") or {}).items() if p in AI and str(k).strip()}}
+    write_json(AI_KEYS, {"provider": new["provider"] if new.get("provider") in AI else cur.get("provider", ""), "keys": keys, "models": cur.get("models", {})})
+    return {}
+
+
+def api_ai(q, body):
+    who, prompt, c = q["provider"], body.decode("utf-8"), read_json(AI_KEYS, {})
+    key = (c.get("keys") or {}).get(who)
+    if who not in AI or not key:
+        raise ValueError("還沒設定這個服務的金鑰")
+    model, url = (c.get("models") or {}).get(who) or AI[who][0], os.environ.get("POE_CARDS_AI_URL") or AI[who][1]
+    msgs = [{"role": "user", "content": prompt}]
+    if who == "claude":
+        head, data = {"x-api-key": key, "anthropic-version": "2023-06-01"}, {"model": model, "max_tokens": 8000, "messages": msgs}
+    elif who == "gemini":
+        head, data = {"x-goog-api-key": key}, {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
+    else:
+        head, data = {"Authorization": "Bearer " + key}, {"model": model, "messages": msgs}
+    req = urllib.request.Request(url.format(model=model), json.dumps(data).encode(), {"Content-Type": "application/json", **head})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        why = {401: "金鑰不對或已失效", 403: "金鑰沒有權限", 402: "帳戶餘額不足", 429: "用量超過上限，等一下再試"}.get(e.code, "服務回報錯誤")
+        raise RuntimeError(f"AI 沒有回應：{why}（{e.code}）") from None
+    except (urllib.error.URLError, TimeoutError):
+        raise RuntimeError("連不上 AI 服務，檢查網路後再試。") from None
+    try:
+        if who == "claude":
+            return {"text": "".join(b.get("text", "") for b in d["content"])}
+        if who == "gemini":
+            return {"text": "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"])}
+        return {"text": d["choices"][0]["message"]["content"]}
+    except (KeyError, IndexError):
+        raise RuntimeError("AI 的回覆是空的，再試一次。") from None
+
+
 def api_fav_save(q, body):
     write_json(FAVORITES, json.loads(body))
     return {}
@@ -331,7 +403,7 @@ def api_restart(q, body):
 API = {
     "state": api_state, "settings": api_settings, "project-load": api_project_load, "project-save": api_project_save,
     "png": api_png, "sound": api_sound, "sound-list": lambda q, b: {"names": my_sounds()}, "sound-save": api_sound_save, "sound-del": api_sound_del, "sound-folder": api_sound_folder,
-    "sound-load": lambda q, b: {"data": base64.b64encode(my_sound(q["name"]).read_bytes()).decode()}, "fav-load": lambda q, b: read_json(FAVORITES, {}), "fav-save": api_fav_save, "frame": api_frame, "exists": lambda q, b: {"found": [bool(p) and Path(p).is_file() for p in json.loads(b)]}, "restart": api_restart,
+    "sound-load": lambda q, b: {"data": base64.b64encode(my_sound(q["name"]).read_bytes()).decode()}, "fav-load": lambda q, b: read_json(FAVORITES, {}), "fav-save": api_fav_save, "frame": api_frame, "ai-get": api_ai_get, "ai-set": api_ai_set, "ai": api_ai, "exists": lambda q, b: {"found": [bool(p) and Path(p).is_file() for p in json.loads(b)]}, "restart": api_restart,
     "render-start": lambda q, b: {"id": render_start(q)},
     "render-end": lambda q, b: render_end(q["id"]),
     "render-cancel": lambda q, b: render_end(q["id"], cancel=True),

@@ -21,10 +21,10 @@ function readCard(text) {
 const isList = style => style === 'panel' || style === 'wide';
 const eachLine = (style, text) => { const [t = '', ...l] = text.split('\n').map(s => s.trim()).filter(Boolean); return !l.length ? t : t + '\n' + l.join(isList(style) ? '\n\n' : '\n'); }; // 舊寫法：一行一個重點
 function parseCards(text, def) { // 一次貼上：[直] 這類標記開始新的一張。卡裡面沒有空行的話，就當一行一個重點
-  text = text.replace(/\r/g, ''); const TAG = /^\s*[\[［【](直|橫|大字|條|圖)[\]］】][ \t]*/;
+  text = text.replace(/\r/g, ''); const TAG = /^\s*[\[［【](直|橫|大字|條|圖)(?:\s*@?((?:\d+:)?\d{1,2}:\d{2}))?[\]］】][ \t]*/; text = text.replace(/^```.*$/gm, '');
   if (!text.split('\n').some(l => TAG.test(l))) return text.split(/\n\s*\n/).filter(b => b.trim()).map(b => { const t = eachLine(def, b); return { style: def, text: t, ...readCard(t) }; });
-  const out = []; for (const l of text.split('\n')) { const m = TAG.exec(l); if (m) out.push({ style: TAGS[m[1]], raw: [l.slice(m[0].length)] }); else if (out.length) out.at(-1).raw.push(l); else if (l.trim()) out.push({ style: def, raw: [l] }); }
-  return out.map(({ style, raw }) => { let t = raw.map(s => s.trim()).join('\n').trim().replace(/\n{3,}/g, '\n\n'); t = isList(style) && /\n\n/.test(t) ? t.replace(/\n+/, '\n') : eachLine(style, t); return { style, text: t, ...readCard(t) }; });
+  const out = []; for (const l of text.split('\n')) { const m = TAG.exec(l); if (m) out.push({ style: TAGS[m[1]], t: m[2] ? m[2].split(':').reduce((a, b) => a * 60 + +b, 0) : null, raw: [l.slice(m[0].length)] }); else if (out.length) out.at(-1).raw.push(l); else if (l.trim()) out.push({ style: def, raw: [l] }); }
+  return out.map(({ style, raw, t: at }) => { let t = raw.map(s => s.trim()).join('\n').trim().replace(/\n{3,}/g, '\n\n'); t = isList(style) && /\n\n/.test(t) ? t.replace(/\n+/, '\n') : eachLine(style, t); return { style, t: at ?? null, text: t, ...readCard(t) }; });
 }
 
 // ── 文字 ──
