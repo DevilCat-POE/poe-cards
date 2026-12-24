@@ -98,9 +98,9 @@ function overlay(k) {
     const put = () => { d.style.left = m.x / W * 100 + '%'; d.style.top = m.y / H * 100 + '%'; d.style.width = m.w / W * 100 + '%'; }; put();
     d.onpointerdown = e => {
       e.preventDefault(); d.setPointerCapture(e.pointerId); selIm = m; v.querySelectorAll('.im').forEach(x => x.classList.toggle('sel', x === d)); d.focus({ preventScroll: true }); imbar(k);
-      const s = W / v.getBoundingClientRect().width, x0 = e.clientX, y0 = e.clientY, o = { ...m }, size = e.target.tagName === 'B';
-      d.onpointermove = q => { const dx = (q.clientX - x0) * s, dy = (q.clientY - y0) * s; if (size) m.w = Math.max(30, Math.round(o.w + dx)); else { m.x = Math.round(o.x + dx); m.y = Math.round(o.y + dy); } put(); };
-      d.onpointerup = d.onpointercancel = () => { d.onpointermove = null; queueSave(); if (isFun(k) && k.text.trim()) changed(); };
+      const s = W / v.getBoundingClientRect().width, x0 = e.clientX, y0 = e.clientY, o = { ...m }, size = e.target.tagName === 'B', trip = size ? null : crossDrag(k, m, d, v, e);
+      d.onpointermove = q => { const dx = (q.clientX - x0) * s, dy = (q.clientY - y0) * s; if (size) m.w = Math.max(30, Math.round(o.w + dx)); else { m.x = Math.round(o.x + dx); m.y = Math.round(o.y + dy); trip.move(q); } put(); };
+      d.onpointerup = d.onpointercancel = q => { d.onpointermove = null; const to = trip?.end(q); if (to === 'back' || to?.card) { m.x = o.x; m.y = o.y; put(); } if (to?.card) return moveIm(k, m, to.card, to.at, q.ctrlKey); queueSave(); if (isFun(k) && k.text.trim()) changed(); };
     };
     d.onkeydown = e => {
       const n = e.shiftKey ? 40 : 5, a = { ArrowLeft: [-n, 0], ArrowRight: [n, 0], ArrowUp: [0, -n], ArrowDown: [0, n] }[e.key];
@@ -110,6 +110,31 @@ function overlay(k) {
   }
   imbar(k);
 }
+// 把圖片拖到別張字卡：離開自己的預覽就跟著滑鼠走，靠近上下緣會自動捲動
+function crossDrag(k, m, d, v, e) {
+  const b = d.getBoundingClientRect(), gx = e.clientX - b.left, gy = e.clientY - b.top; let ghost = null, over = null, last = e, spin = 0; const inside = q => { const c = v.getBoundingClientRect(); return q.clientX >= c.left && q.clientX <= c.right && q.clientY >= c.top && q.clientY <= c.bottom; };
+  const look = q => { const f = document.elementsFromPoint(q.clientX, q.clientY).find(x => x.classList?.contains('view'))?.parentElement, n = f && f !== figOf(k) ? f : null; if (n !== over) { over?.classList.remove('drop'); n?.classList.add('drop'); over = n; } };
+  const roll = () => { spin = 0; if (!ghost) return; const c = right.getBoundingClientRect(), up = c.top + 70 - last.clientY, dn = last.clientY - c.bottom + 70, go = up > 0 ? -up : dn > 0 ? dn : 0; if (go) { right.scrollTop += Math.max(-26, Math.min(26, go * .35)); look(last); } spin = requestAnimationFrame(roll); };
+  return {
+    move(q) { last = q; if (inside(q) && !over) { ghost?.remove(); ghost = null; d.style.visibility = ''; return look(q); } if (!ghost) { ghost = d.firstChild.cloneNode(); ghost.className = 'ghost'; ghost.style.width = b.width + 'px'; document.body.append(ghost); d.style.visibility = 'hidden'; if (!spin) roll(); } ghost.style.left = q.clientX - gx + 'px'; ghost.style.top = q.clientY - gy + 'px'; look(q); },
+    end(q) { cancelAnimationFrame(spin); const f = over, had = ghost; ghost?.remove(); ghost = null; d.style.visibility = ''; f?.classList.remove('drop'); if (q.type === 'pointercancel') return 'back'; if (!f) return had ? 'back' : null; const c = f.querySelector('.view').getBoundingClientRect(), z = W / c.width; return { card: cards.find(x => x.id == f.dataset.id), at: [(q.clientX - gx - c.left) * z, (q.clientY - gy - c.top) * z] }; },
+  };
+}
+async function wordArt(m) { // 貼圖下面的字畫進圖裡，貼圖搬到哪字就跟到哪；原圖留在 m.raw，隨時能改字
+  const raw = m.raw || m.src, w0 = m.w / (m.wide || 1), cx = m.x + m.w / 2, im = await img(raw), t = (m.cap || '').trim(); if (!t) { if (m.raw) { m.src = raw; m.w = Math.round(w0); m.x = Math.round(cx - w0 / 2); m.r = im.height / im.width; delete m.raw; delete m.wide; } return; }
+  const size = im.width * (m.cs || .2), f = F.round(size), v = newCanvas(8, 8); let c = v.getContext('2d'); await document.fonts.load(f, t); const tw = widthOf(c, t, f) + size * .5, cw = Math.ceil(Math.max(im.width, tw)); v.width = cw; v.height = Math.ceil(im.height + size * 1.32); c = v.getContext('2d'); c.drawImage(im, (cw - im.width) / 2, 0);
+  put(c, t, cw / 2, im.height + size * .62, F.round, '#ffffff', { size, align: 'center', stroke: .26, strokeColor: '#111', fat: .03, paper: false }); m.raw = raw; m.src = v.toDataURL('image/webp', .92); m.wide = cw / im.width; m.w = Math.round(w0 * m.wide); m.x = Math.round(cx - m.w / 2); m.r = v.height / cw; await img(m.src);
+}
+const moveIm = guard(async (k, m, to, at, copy) => { // at：放下的位置；沒給就挑一個不擋字的地方
+  if (m.meme || to.style === 'meme') throw new Error('迷因影片要自己一張，不能跟其他字卡合併。貼圖和圖片可以。');
+  const old = { cards: [...cards], text: k.text, from: [...k.images], to: [...to.images], sel }, n = { ...m, at: 0 }, words = isFun(k) && k.images.length === 1 ? clean(k.text).split('\n').map(s => plain(rich(chars(s)))).join(' ').trim() : ''; let [x, y] = at || [0, 0];
+  if (words && !n.cap) { n.cap = words; n.cs = 104 * (k.z2 || 1) / m.w; const w = n.w, x0 = n.x; await wordArt(n); x += n.x - x0; }
+  if (!at) { const z = Math.min(1, 460 / n.w, 460 / (n.w * n.r)); n.w = Math.round(n.w * z); const [cx, cy] = { panel: (to.side || $('side').value) === 'left' ? [1300, 540] : [620, 540], bar: [1500, 620], wide: [1660, 250], pop: [1600, 260] }[to.style] || [960, 540]; x = cx - n.w / 2; y = cy - n.w * n.r / 2; }
+  n.x = Math.round(Math.max(60 - n.w, Math.min(W - 60, x))); n.y = Math.round(Math.max(60 - n.w * n.r, Math.min(H - 60, y))); to.images = [...to.images, n];
+  if (!copy) { k.images = k.images.filter(q => q !== m); if (isFun(k) && !k.images.length) cards = cards.filter(q => q !== k); }
+  selIm = n; select(cards.indexOf(to), true); await render(); for (const q of [k, to]) if (cards.includes(q)) overlay(q); figOf(to)?.scrollIntoView({ block: 'nearest' }); queueSave(); tell(`${copy ? '複製' : '移'}到第 ${cards.indexOf(to) + 1} 張了。`);
+  const b = document.createElement('button'); b.textContent = '復原'; b.className = 'link'; b.onclick = guard(async () => { cards = old.cards; k.text = old.text; k.images = old.from; to.images = old.to; selIm = null; select(old.sel, true); await render(); overlay(k); overlay(to); queueSave(); tell(''); }); $('msg').append(' ', b);
+});
 function hitBox(k, v) { // 動態元件整塊可以拖；聚光燈還能改大小
   const d = document.createElement('div'), sp = k.style === 'spot', r = () => planOf(parsed(k), { look: k.look || $('look').value }).rect, show = q => { d.style.left = q[0] / W * 100 + '%'; d.style.top = q[1] / H * 100 + '%'; d.style.width = q[2] / W * 100 + '%'; d.style.height = q[3] / H * 100 + '%'; }; let now = r(); d.className = 'hit' + (sp ? ' spot' : ''); d.tabIndex = 0; d.setAttribute('aria-label', '拖曳移動位置，也可以用方向鍵'); if (sp) d.append(document.createElement('b')); show(now);
   const keep = () => { const [x, y, w, h] = now; k.box = sp ? { x: x / W, y: y / H, w: w / W, h: h / H } : { x: (x + w / 2) / W, y: (y + h / 2) / H }; changed(); }, fit = q => { q[2] = Math.max(60, Math.min(W, q[2])); q[3] = Math.max(60, Math.min(H, q[3])); q[0] = Math.max(0, Math.min(W - q[2], q[0])); q[1] = Math.max(0, Math.min(H - q[3], q[1])); return q; };
@@ -123,7 +148,9 @@ function imbar(k) {
   const s = document.createElement('select'); s.setAttribute('aria-label', '圖片什麼時候出現'); s.add(new Option('和字卡一起出現', 0)); if (canIcon(k)) parsed(k).items.forEach((it, i) => s.add(new Option(`第 ${i + 1} 點時出現`, i + 1))); s.value = m.at || 0; s.onchange = () => { m.at = +s.value; queueSave(); };
   const btn = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = fn; return x; }, h = () => m.w * (cache.get(m.src)?.height / cache.get(m.src)?.width || 1);
   const mo = document.createElement('select'); mo.setAttribute('aria-label', '圖片的動態'); for (const [v, n] of Object.entries(MOTION)) mo.add(new Option(v ? n : '停留時不動', v)); mo.value = m.mo || ''; mo.onchange = () => { m.mo = mo.value; queueSave(); };
-  b.replaceChildren('圖片：', s, ...(m.meme ? [] : [mo]), btn('置中', () => { m.x = Math.round((W - m.w) / 2); m.y = Math.round((H - h()) / 2); overlay(k); queueSave(); }), btn('移到最上層', () => { k.images = [...k.images.filter(x => x !== m), m]; overlay(k); queueSave(); }), btn('刪除圖片', () => removeIm(k, m)));
+  const go = document.createElement('select'); go.ariaLabel = '把這張圖放到別張字卡'; go.add(new Option('放到別張…', '')); cards.forEach((c, i) => { if (c !== k && c.style !== 'meme') go.add(new Option(`第 ${i + 1} 張　${titleOf(c)}`.slice(0, 26), c.id)); }); go.onchange = () => { const to = cards.find(c => c.id == go.value); if (to) moveIm(k, m, to); };
+  const say = document.createElement('input'); say.placeholder = '貼圖下面的字'; say.ariaLabel = '貼圖下面的字'; say.value = m.cap || ''; say.onchange = guard(async () => { m.cap = say.value; await wordArt(m); overlay(k); queueSave(); });
+  b.replaceChildren('圖片：', s, ...(m.meme ? [] : [mo, go, ...(isFun(k) ? [] : [say])]), btn('置中', () => { m.x = Math.round((W - m.w) / 2); m.y = Math.round((H - h()) / 2); overlay(k); queueSave(); }), btn('移到最上層', () => { k.images = [...k.images.filter(x => x !== m), m]; overlay(k); queueSave(); }), btn('刪除圖片', () => removeIm(k, m)));
 }
 const addImages = guard(async (k, files, at) => {
   const list = [...files].filter(f => f.type.startsWith('image/')); if (!list.length) throw new Error('這個檔案讀不到圖片，換 PNG 或 JPG 試試。');
@@ -142,7 +169,7 @@ $('pick').onchange = guard(async e => {
 document.addEventListener('paste', e => { const l = [...e.clipboardData.files].filter(f => f.type.startsWith('image/')); if (l.length && cards[sel]) { e.preventDefault(); addImages(cards[sel], l); } });
 
 // ── 左邊只編輯選到的那張 ──
-const TIPS = { panel: '第一行是標題。重點寫成「重點：說明」。按一次 Enter 是換行，按兩次（空一行）才是下一個重點。', wide: '第一行是標題。重點寫成「重點：說明」。按一次 Enter 是換行，按兩次（空一行）才是下一個重點。', pop: '第一行是大字，第二行可以不寫。', bar: '第一行是標題，第二行可以不寫。', image: '這張只會出現圖片，文字只用來當檔名。按預覽下面的「放圖片」。', stick: '這裡寫的字會跟貼圖一起出現，可以留空。圖片直接拖曳移動，點一下圖片可以選動態。', meme: '這裡寫的字會出現在迷因下面，可以留空。圖片直接拖曳移動、拉右下角改大小。' };
+const TIPS = { panel: '第一行是標題。重點寫成「重點：說明」。按一次 Enter 是換行，按兩次（空一行）才是下一個重點。', wide: '第一行是標題。重點寫成「重點：說明」。按一次 Enter 是換行，按兩次（空一行）才是下一個重點。', pop: '第一行是大字，第二行可以不寫。', bar: '第一行是標題，第二行可以不寫。', image: '這張只會出現圖片，文字只用來當檔名。按預覽下面的「放圖片」。', stick: '這裡寫的字會跟貼圖一起出現，可以留空。把貼圖拖到別張字卡上就會合在一起（按住 Ctrl 是複製一份）。', meme: '這裡寫的字會出現在迷因下面，可以留空。圖片直接拖曳移動、拉右下角改大小。' };
 function select(i, force) {
   i = Math.max(0, Math.min(cards.length - 1, i)); if (i === sel && !force) return; if (selIm && !cards[i]?.images.includes(selIm)) { const old = cards.find(k => k.images.includes(selIm)); selIm = null; if (old) overlay(old); }
   sel = i; const k = cards[i]; ['kind', 'cardLen', 'cardT', 'cardLook', 'cardIn', 'cardOut', 'z2', 'z2All', 'markOne', 'text', 'mvUp', 'mvDown', 'dup', 'del'].forEach(x => $(x).disabled = !k); mark();
@@ -459,7 +486,7 @@ async function wearSticker(k, name, i = 0) { // 把貼圖放到字卡上
 }
 async function wearMeme(k, item) {
   const d = await infoOf(item.id), asp = d.w * d.box[2] / (d.h * d.box[3]); await img(d.thumb); let w, x, y;
-  if (d.key && d.box[3] > .7 && (d.box[2] > .8 || d.box[2] > .4 && Math.abs(d.box[0] + d.box[2] / 2 - .5) < .06)) { w = W * d.box[2]; x = W * d.box[0]; y = H * d.box[1]; } // 彩帶、爆炸這種滿版的照原位置
+  if (d.key && d.w / d.h > 1.5 && d.box[3] > .7 && (d.box[2] > .8 || d.box[2] > .4 && Math.abs(d.box[0] + d.box[2] / 2 - .5) < .06)) { w = W * d.box[2]; x = W * d.box[0]; y = H * d.box[1]; } // 彩帶、爆炸這種滿版的照原位置
   else { w = Math.min(d.key ? 900 : 860, (d.key ? 640 : 520) * asp); const h = w / asp; x = d.key && d.box[0] < .02 ? 0 : 120; y = d.key && d.box[1] + d.box[3] > .97 ? H - h : 820 - h; } // 從畫面底部伸出來的貼齊下緣
   k.nm = item.name; k.images = [{ src: d.thumb, x: Math.round(x), y: Math.round(y), w: Math.round(w), r: 1 / asp, at: 0, meme: 1 }]; k.meme = { id: item.id, t0: 0, loop: false, vol: 1, in: 'pop', out: 'pop', sim: d.sim, key: d.key, box: d.box, dur: d.dur, audio: d.audio }; k.len = Math.round(Math.min(k.len || 6, d.dur) * 10) / 10; return true;
 }
@@ -472,7 +499,7 @@ async function dress(k) { // 只有名字的貼圖、迷因卡，補上圖
 async function dressAll(l) { const out = []; for (const k of l) if (await dress(k)) out.push(k); return out; }
 async function addFun(fn, style, name) {
   const to = $('stkTo').value === 'card' && style === 'stick' && cards[sel]; let k = cards[sel];
-  if (!to) { k = newCard(style, CATS[name]?.[2] || '', { nm: name, len: style === 'stick' ? 2 : 0 }); if (await fn(k) === false) return; cards.splice(cards.length ? sel + 1 : 0, 0, k); $('stk').close(); select(cards.indexOf(k), true); await render(); figOf(k).scrollIntoView({ block: 'nearest' }); tell(style === 'meme' ? '迷因放好了。按「播放」看去背效果，拖曳移動位置。' : '貼圖放好了。拖曳移動，左邊可以加字。'); }
+  if (!to) { k = newCard(style, CATS[name]?.[2] || '', { nm: name, len: style === 'stick' ? 2 : 0 }); if (await fn(k) === false) return; cards.splice(cards.length ? sel + 1 : 0, 0, k); $('stk').close(); select(cards.indexOf(k), true); await render(); figOf(k).scrollIntoView({ block: 'nearest' }); tell(style === 'meme' ? '迷因放好了。按「播放」看去背效果，拖曳移動位置。' : '貼圖放好了。直接拖到別張字卡上，就會合在一起。'); }
   else { await fn(k); overlay(k); $('stk').close(); tell('貼圖加到字卡上了。'); } queueSave();
 }
 const guard4 = fn => async (...a) => { try { return await fn(...a); } catch (e) { $('stkMsg').textContent = e.message; } };

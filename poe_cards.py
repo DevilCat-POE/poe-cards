@@ -28,7 +28,7 @@ from pathlib import Path
 
 import memes
 
-VERSION = "0.9.1"
+VERSION = "0.9.2"
 APP = "poe-cards"
 PORT = int(os.environ.get("POE_CARDS_PORT", "47831"))
 BASE = Path(__file__).resolve().parent
@@ -454,6 +454,9 @@ def api_ai(q, body):
 
 
 # ── 迷因影片 ──
+CAT_MEMES = BASE / "web" / "catmeme"  # 內建的貓貓迷因
+
+
 def meme_folders():
     c = read_json(SETTINGS, {}).get("memes")
     return c if isinstance(c, list) else [str(d) for d in (Path.home() / "Pictures" / "meme綠幕", Path.home() / "OneDrive" / "Pictures" / "meme綠幕", BASE / "個人迷因") if d.is_dir()]
@@ -473,18 +476,18 @@ def api_meme_list(q, body):
             raise ValueError("找不到這個資料夾，請貼上完整路徑，例如 C:\\Users\\你的名字\\Pictures\\迷因")
         write_json(SETTINGS, {**read_json(SETTINGS, {}), "memes": [str(d)]})
     f = meme_folders()
-    return {"folders": f, "items": memes.listing(f)}
+    return {"folders": f, "items": memes.listing([CAT_MEMES, *f])}
 
 
 def meme_info(mid, sim=.15):
     if mid not in memes.index:
-        memes.listing(meme_folders())
+        memes.listing([CAT_MEMES, *meme_folders()])
     return memes.info(need_ffmpeg(), mid, MEME_CACHE, NOWIN, max(.02, min(.5, float(sim))))
 
 
 def api_meme_image(q, body):  # 圖片類的迷因，直接當貼圖用
     if q["id"] not in memes.index:
-        memes.listing(meme_folders())
+        memes.listing([CAT_MEMES, *meme_folders()])
     p = memes.index.get(q["id"])
     if not p or p.suffix.lower() not in memes.IMAGE:
         raise ValueError("找不到這張圖")
@@ -494,7 +497,7 @@ def api_meme_image(q, body):  # 圖片類的迷因，直接當貼圖用
 
 def api_meme_sound(q, body):  # 只拿聲音，存進「我的音效」
     if q["id"] not in memes.index:
-        memes.listing(meme_folders())
+        memes.listing([CAT_MEMES, *meme_folders()])
     p = memes.index.get(q["id"])
     if not p:
         raise ValueError("找不到這個素材")
