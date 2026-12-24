@@ -28,7 +28,7 @@ from pathlib import Path
 
 import memes
 
-VERSION = "0.9.2"
+VERSION = "0.9.3"
 APP = "poe-cards"
 PORT = int(os.environ.get("POE_CARDS_PORT", "47831"))
 BASE = Path(__file__).resolve().parent
