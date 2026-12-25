@@ -1,0 +1,33 @@
+name: Windows 測試
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]  # 安裝檔會用電腦上原本就有的 Python，所以舊一點的版本也要能跑
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: 安裝 ffmpeg 和瀏覽器測試工具
+        run: |
+          choco install ffmpeg -y --no-progress
+          python -m pip install playwright
+          ffmpeg -hide_banner -version
+      - name: 測試
+        run: python -m unittest discover -v -s tests
