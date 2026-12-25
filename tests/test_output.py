@@ -152,6 +152,13 @@ class OutputTest(unittest.TestCase):
                 self.check_meme(p, info["audio"])
         self.assertEqual(leftovers(self.out), [])
 
+    def test_meme_moves(self):
+        item = next(i for i in self.app.api("meme-list")["items"] if i["name"] == "點點躺平")
+        for a in ("pop", "up", "side", "fade", "none"):
+            for b in ("pop", "up", "side", "fade", "none"):
+                with self.subTest(進場=a, 退場=b):
+                    self.check_meme(self.meme(item, f"動作_{a}_{b}", **{"in": a, "out": b})[1], False)
+
     def test_my_green_screen(self):
         folder = self.root / "圖片" / "meme綠幕"
         (folder / "貓 貓").mkdir(parents=True)

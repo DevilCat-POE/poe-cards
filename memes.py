@@ -99,7 +99,8 @@ def key_filter(key, sim):
     if not key:
         return "format=rgba"
     kind = "blue" if int(key[4:], 16) > int(key[2:4], 16) else "green"
-    return f"format=yuv444p,chromakey=0x{key}:{sim:.3f}:0.07,despill=type={kind}:mix={0.5 if kind == "blue" else 1}:expand=0,format=rgba"
+    mix = 0.5 if kind == "blue" else 1  # 不寫在下面的字串裡：Python 3.11 以前不能在 f"" 裡再用雙引號，整個工具會打不開
+    return f"format=yuv444p,chromakey=0x{key}:{sim:.3f}:0.07,despill=type={kind}:mix={mix}:expand=0,format=rgba"
 
 
 def box_of(frames, w, h, key):
@@ -187,13 +188,14 @@ def command(ff, m, src, d, back, cap, out, kind):
         if how == "side":
             dx += f"+({side})*{e}"
     f = [f"fps={fps}", key_filter(d["key"], float(m.get("sim", .15))), f"crop=iw*{bw}:ih*{bh}:iw*{bx}:ih*{by}"]
+    # 淡入淡出要排在縮放前面：彈出時每格大小都不同，新版 ffmpeg（9.1）的 fade 遇到大小改變會直接失敗
+    for how, a in ((ins, "in:st=0"), (outs, f"out:st={max(0, ln - .2):.3f}")):
+        if how == "fade":
+            f.append(f"fade=t={a}:d=0.2:alpha=1")
     if s == "1":
         f.append(f"scale={round(w)}:{round(h)}:flags=lanczos")
     else:
         f.append(f"scale=w='max(2,trunc({w:.1f}*({s})))':h='max(2,trunc({h:.1f}*({s})))':flags=bicubic:eval=frame")
-    for how, a in ((ins, "in:st=0"), (outs, f"out:st={max(0, ln - .2):.3f}")):
-        if how == "fade":
-            f.append(f"fade=t={a}:d=0.2:alpha=1")
     cmd = [ff, "-v", "error", "-y"]
     if m.get("loop"):
         cmd += ["-stream_loop", "-1"]
