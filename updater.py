@@ -166,7 +166,7 @@ def apply_update(info, progress=None, log=print):
     todo = [(rel, data) for rel, data in files.items()
             if not ((BASE / rel).exists() and _sha((BASE / rel).read_bytes()) == _sha(data))]
     # 記版號的檔案最後才換：中途失敗（檔案被別的程式開著）時版號還是舊的，再按一次更新就會接著做完
-    todo.sort(key=lambda t: t[0] == "poe_cards.py")
+    todo.sort(key=lambda t: (t[0] == "poe_cards.py", t[0] == "version.json"))
     for i, (rel, data) in enumerate(todo):
         dst = BASE / rel
         say(0.72 + 0.25 * i / max(1, len(todo)), f"更新 {rel}")
