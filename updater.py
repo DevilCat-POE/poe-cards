@@ -108,6 +108,18 @@ def _sha(b):
     return hashlib.sha1(b).hexdigest()
 
 
+def _replace(tmp, dst):
+    """Windows 不能覆蓋開著的檔案。防毒軟體通常掃一下就放開，先等一下；真的不行就清掉暫存檔再回報。"""
+    for _ in range(8):
+        try:
+            tmp.replace(dst)
+            return
+        except PermissionError:
+            time.sleep(.25)
+    tmp.unlink(missing_ok=True)
+    raise PermissionError(f"「{dst.name}」正被其他程式使用，更新沒有完成。關掉正在用它的程式，再更新一次。")
+
+
 def apply_update(info, progress=None, log=print):
     """
     下載並套用更新。progress(fraction 0~1, 說明文字)。
@@ -153,6 +165,8 @@ def apply_update(info, progress=None, log=print):
 
     todo = [(rel, data) for rel, data in files.items()
             if not ((BASE / rel).exists() and _sha((BASE / rel).read_bytes()) == _sha(data))]
+    # 記版號的檔案最後才換：中途失敗（檔案被別的程式開著）時版號還是舊的，再按一次更新就會接著做完
+    todo.sort(key=lambda t: (t[0] == "poe_cards.py", t[0] == "version.json"))
     for i, (rel, data) in enumerate(todo):
         dst = BASE / rel
         say(0.72 + 0.25 * i / max(1, len(todo)), f"更新 {rel}")
@@ -162,7 +176,7 @@ def apply_update(info, progress=None, log=print):
         dst.parent.mkdir(parents=True, exist_ok=True)
         tmp = dst.with_name(dst.name + ".new")
         tmp.write_bytes(data)
-        tmp.replace(dst)
+        _replace(tmp, dst)
         changed.append(rel)
 
     # 官方要求移除的舊檔：移到備份資料夾，不直接刪除
@@ -174,7 +188,10 @@ def apply_update(info, progress=None, log=print):
         p = BASE / rel
         if p.is_file() and not is_protected(rel):
             (backup / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(p), str(backup / rel))
+            try:
+                shutil.move(str(p), str(backup / rel))
+            except OSError:  # 正被別的程式開著：新版已經裝好了，舊檔留著也不影響，下次更新再移
+                continue
             removed.append(rel)
 
     reqs_changed = files.get("requirements.txt", old_req) != old_req
