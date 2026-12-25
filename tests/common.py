@@ -88,11 +88,12 @@ class App:
         self.wait_version()
         self.alive = http.client.HTTPConnection("127.0.0.1", self.port)  # 跟視窗開著一樣，程式才不會自動結束
         self.alive.request("GET", "/alive")
-        self.alive.getresponse()
+        self.stream = self.alive.getresponse()  # 要留著：沒人用會被自動關掉，程式一分鐘後就結束
         self.token = re.search(r"TOKEN\s*=\s*['\"]([\w-]{20,})", self.get("/").decode("utf-8"))[1]
 
     def close(self):
         if hasattr(self, "alive"):
+            self.stream.close()
             self.alive.close()
         self.proc.kill()
         self.proc.communicate()
